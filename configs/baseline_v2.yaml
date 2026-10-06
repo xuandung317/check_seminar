@@ -1,0 +1,37 @@
+# =====================================================================
+# ParetoServe Experiment Configuration: BASELINE V2
+# Architecture: Pure HuggingFace Transformers (FP16), batch_size=1
+# Optimization flags: NO vLLM, NO PagedAttention, NO Continuous Batching
+# =====================================================================
+
+experiment_name: "baseline_v2"
+description: "Unoptimized RAG Baseline using HuggingFace Transformers FP16, sequential batch_size=1"
+
+retrieval:
+  collection_name: "vietnamese_legal_knowledge"
+  top_k_chunks: 40
+  top_k_articles: 3
+  fusion_mode: "rrf"
+  aggregation_strategy: "max"
+  enable_reranker: false
+  reranker_model_name: "BAAI/bge-reranker-base"
+
+guardrails:
+  enabled: true
+  mode: "regex_keyword"
+  min_query_length: 4
+  max_query_length: 2000
+
+generation:
+  engine_type: "hf_baseline"
+  # Default lightweight open-source model for local testing; switch to Qwen/Qwen2.5-7B-Instruct or meta-llama/Meta-Llama-3-8B-Instruct on 16GB+ GPU
+  model_name: "Qwen/Qwen2.5-0.5B-Instruct"
+  torch_dtype: "float16"
+  batch_size: 1
+  use_vllm: false
+  use_paged_attention: false
+  max_new_tokens: 256
+  temperature: 0.1
+  do_sample: false
+  use_cache: true
+  expand_full_article: true

@@ -1,0 +1,29 @@
+# Core dependencies
+pydantic>=2.0.0
+pyyaml>=6.0.0
+qdrant-client>=1.9.0
+tqdm>=4.66.0
+
+# Embedding & ML
+torch>=2.2.0
+transformers>=4.40.0
+accelerate>=0.30.0
+sentence-transformers>=3.0.0
+fastembed>=0.3.0
+
+# API Serving
+fastapi>=0.110.0
+uvicorn>=0.29.0
+
+# System monitoring
+psutil>=5.9.0
+
+# Testing
+pytest>=8.0.0
+
+# Optional accelerated inference backends
+# These packages target Linux GPU environments and are skipped on macOS.
+vllm>=0.6.0; sys_platform == "linux"
+autoawq>=0.2.6; sys_platform == "linux" and python_version < "3.13"
+optimum>=1.21.0; sys_platform == "linux"
+gptqmodel>=2.0.0; sys_platform == "linux" and python_version < "3.13"

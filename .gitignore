@@ -36,6 +36,7 @@ dist/
 # Local application state
 .ingestion_checkpoint.json
 :memory:.ses
+data/
 qdrant_storage/
 
 # Model and ML artifacts

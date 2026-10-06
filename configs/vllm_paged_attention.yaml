@@ -1,0 +1,31 @@
+# =====================================================================
+# ParetoServe Experiment Configuration: vLLM + PagedAttention (FP16)
+# =====================================================================
+
+experiment_name: "vllm_paged_attention"
+description: "vLLM Engine with PagedAttention and Continuous Batching (FP16)"
+
+retrieval:
+  collection_name: "vietnamese_legal_knowledge"
+  top_k_chunks: 40
+  top_k_articles: 3
+  fusion_mode: "rrf"
+  aggregation_strategy: "max"
+  enable_reranker: false
+
+guardrails:
+  enabled: true
+  mode: "regex_keyword"
+
+generation:
+  engine_type: "vllm"
+  model_name: "Qwen/Qwen2.5-7B-Instruct"
+  torch_dtype: "float16"
+  use_vllm: true
+  use_paged_attention: true
+  gpu_memory_utilization: 0.85
+  max_num_seqs: 64
+  enable_chunked_prefill: true
+  max_new_tokens: 256
+  temperature: 0.1
+  expand_full_article: true
