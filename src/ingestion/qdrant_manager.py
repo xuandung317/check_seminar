@@ -21,7 +21,8 @@ class QdrantManager:
             return QdrantClient(
                 url=self.config.qdrant_url,
                 api_key=self.config.qdrant_api_key,
-                prefer_grpc=self.config.prefer_grpc,
+                prefer_grpc=False,   # Đặt False để đi thẳng qua HTTP REST
+                timeout=60.0,        
             )
         else:
             logger.info(f"Connecting to local Qdrant storage at: {self.config.qdrant_storage_path}")
