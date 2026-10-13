@@ -141,6 +141,12 @@ class IngestionPipeline:
                 self.log_failed_batch(batch_chunks, "Upsert retries exhausted")
 
         pbar.close()
+
+        # Build HNSW index sau khi hoàn tất nạp raw data
+        if getattr(self.config, "disable_indexing_during_ingest", False):
+            logger.info("Finalizing ingestion: Re-enabling HNSW indexing on Qdrant...")
+            self.qdrant_manager.enable_indexing()
+
         elapsed = time.time() - start_time
         rate = total_processed / elapsed if elapsed > 0 else 0
         logger.info(f"Ingestion finished: {total_processed} items processed in {elapsed:.1f}s ({rate:.1f} chunks/sec).")

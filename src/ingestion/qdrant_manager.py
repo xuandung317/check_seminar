@@ -64,18 +64,35 @@ class QdrantManager:
             on_disk=self.config.on_disk_vectors,
         )
 
+        optimizers_config = None
+        if getattr(self.config, "disable_indexing_during_ingest", False):
+            optimizers_config = models.OptimizersConfigDiff(indexing_threshold=0)
+            logger.info("Bulk ingest mode: HNSW indexing_threshold set to 0 (will build index once after ingest finishes).")
+
         logger.info(f"Creating collection '{collection_name}' (HNSW m={self.config.hnsw_m}, on_disk={self.config.on_disk_vectors})...")
         self.client.create_collection(
             collection_name=collection_name,
             vectors_config=vectors_config,
             sparse_vectors_config=sparse_vectors_config,
             hnsw_config=hnsw_config,
+            optimizers_config=optimizers_config,
             on_disk_payload=self.config.on_disk_payload,
         )
 
         # Create payload indexes for fast filtering
         self._create_payload_indexes()
         logger.info(f"Collection '{collection_name}' successfully provisioned.")
+
+    def enable_indexing(self, threshold: int = 20000) -> None:
+        """Re-enable HNSW indexing and optimization after bulk upload finishes."""
+        try:
+            self.client.update_collection(
+                collection_name=self.config.collection_name,
+                optimizer_config=models.OptimizersConfigDiff(indexing_threshold=threshold),
+            )
+            logger.info(f"Re-enabled HNSW indexer (indexing_threshold={threshold}). Qdrant is optimizing index in background...")
+        except Exception as e:
+            logger.warning(f"Could not update optimizer config: {e}")
 
     def _create_payload_indexes(self) -> None:
         """Create indexes on frequently filtered fields."""
@@ -107,13 +124,14 @@ class QdrantManager:
         collection_name = self.config.collection_name
         retries = 0
         delay = self.config.retry_delay_seconds
+        wait_val = getattr(self.config, "wait_upsert", False)
 
         while retries <= self.config.max_retries:
             try:
                 self.client.upsert(
                     collection_name=collection_name,
                     points=points,
-                    wait=True,
+                    wait=wait_val,
                 )
                 return True
             except Exception as e:

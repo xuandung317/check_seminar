@@ -1,19 +1,20 @@
 # =====================================================================
-# ParetoServe Experiment Configuration: BASELINE V2
-# Architecture: Pure HuggingFace Transformers (FP16), batch_size=1
+# ParetoServe Experiment Configuration: BASELINE V2 (Optimized for Kaggle GPU T4x2)
+# Architecture: Pure HuggingFace Transformers (FP16), sequential batch_size=1
 # Optimization flags: NO vLLM, NO PagedAttention, NO Continuous Batching
+# Hardware Target: NVIDIA Tesla T4 (Turing FP16 Tensor Cores)
 # =====================================================================
 
 experiment_name: "baseline_v2"
-description: "Unoptimized RAG Baseline using HuggingFace Transformers FP16, sequential batch_size=1"
+description: "Unoptimized RAG Baseline using HuggingFace Transformers FP16, batch_size=1 tuned for Kaggle T4x2"
 
 retrieval:
   collection_name: "vietnamese_legal_knowledge"
-  top_k_chunks: 40
-  top_k_articles: 3
+  top_k_chunks: 20 # Giảm từ 40 -> 20 để tăng tốc Hybrid Search & RRF
+  top_k_articles: 2 # Giữ 2 điều luật liên quan nhất để rút ngắn context prompt
   fusion_mode: "rrf"
   aggregation_strategy: "max"
-  enable_reranker: false
+  enable_reranker: false # Giữ FALSE để loại bỏ overhead 500ms-1s của Cross-Encoder
   reranker_model_name: "BAAI/bge-reranker-base"
 
 guardrails:
@@ -24,14 +25,15 @@ guardrails:
 
 generation:
   engine_type: "hf_baseline"
-  # Default lightweight open-source model for local testing; switch to Qwen/Qwen2.5-7B-Instruct or meta-llama/Meta-Llama-3-8B-Instruct on 16GB+ GPU
-  model_name: "Qwen/Qwen2.5-0.5B-Instruct"
-  torch_dtype: "float16"
-  batch_size: 1
+  # Qwen2.5-0.5B-Instruct đạt tốc độ tối đa (~80-100 tok/s trên T4).
+  # Có thể đổi sang "Qwen/Qwen2.5-1.5B-Instruct" nếu cần chất lượng cao hơn mà vẫn rất nhanh (~50 tok/s).
+  model_name: "Qwen/Qwen2.5-7B-Instruct"
+  torch_dtype: "float16" # BẮT BUỘC float16: Tesla T4 (Turing) hỗ trợ FP16 phần cứng, KHÔNG hỗ trợ BF16
+  batch_size: 1 # Chuẩn baseline tuần tự
   use_vllm: false
   use_paged_attention: false
-  max_new_tokens: 256
-  temperature: 0.1
-  do_sample: false
-  use_cache: true
-  expand_full_article: true
+  max_new_tokens: 150 # Giảm từ 256 -> 150: Vừa đủ kết luận + căn cứ, giảm 40% thời gian decode
+  temperature: 0.0 # Greedy search (0.0): Nhanh nhất, không tốn chi phí sampling
+  do_sample: false # Tắt sampling để giải mã nhanh nhất và tất định
+  use_cache: true # Bật KV Cache chuẩn của HuggingFace
+  expand_full_article: false # QUAN TRỌNG: False để dùng evidence chunks (~400 tokens) thay vì toàn bộ điều luật (~3000 tokens), giảm 70% TTFT prefill

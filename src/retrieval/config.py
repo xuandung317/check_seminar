@@ -11,7 +11,7 @@ class RetrievalConfig:
     collection_name: str = "vietnamese_legal_knowledge"
     qdrant_url: Optional[str] = os.getenv("QDRANT_URL", None)
     qdrant_api_key: Optional[str] = os.getenv("QDRANT_API_KEY", None)
-    qdrant_storage_path: Optional[str] = str(BASE_DIR / "qdrant_storage")
+    qdrant_storage_path: Optional[str] = os.getenv("QDRANT_STORAGE_PATH", str(BASE_DIR / "qdrant_storage"))
     prefer_grpc: bool = False
 
     # Data paths

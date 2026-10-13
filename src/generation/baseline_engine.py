@@ -3,6 +3,7 @@ import threading
 import time
 from typing import Optional
 import torch
+import torch._utils  # Ensure torch._utils is bound for torch._dynamo compatibility
 from transformers import AutoModelForCausalLM, AutoTokenizer, TextIteratorStreamer
 
 from src.generation.base import BaseGenerationEngine, GenerationConfig, GenerationResult
@@ -23,10 +24,13 @@ def detect_compute_device(preferred: Optional[str] = None) -> str:
 
 
 def get_gpu_memory_mb(device: str) -> float:
-    """Read current allocated VRAM / MPS memory in MB."""
+    """Read current allocated VRAM / MPS memory in MB across active GPUs."""
     try:
         if device.startswith("cuda") and torch.cuda.is_available():
-            return round(torch.cuda.memory_allocated() / (1024 * 1024), 2)
+            total_bytes = sum(
+                torch.cuda.memory_allocated(i) for i in range(torch.cuda.device_count())
+            )
+            return round(total_bytes / (1024 * 1024), 2)
         if device == "mps" and hasattr(torch.mps, "current_allocated_memory"):
             return round(torch.mps.current_allocated_memory() / (1024 * 1024), 2)
     except Exception:
@@ -35,10 +39,13 @@ def get_gpu_memory_mb(device: str) -> float:
 
 
 def get_peak_gpu_memory_mb(device: str, fallback_mb: float = 0.0) -> float:
-    """Read peak allocated VRAM / MPS memory in MB."""
+    """Read peak allocated VRAM / MPS memory in MB across active GPUs."""
     try:
         if device.startswith("cuda") and torch.cuda.is_available():
-            return round(torch.cuda.max_memory_allocated() / (1024 * 1024), 2)
+            total_peak = sum(
+                torch.cuda.max_memory_allocated(i) for i in range(torch.cuda.device_count())
+            )
+            return round(total_peak / (1024 * 1024), 2)
         if device == "mps" and hasattr(torch.mps, "current_allocated_memory"):
             return max(fallback_mb, round(torch.mps.current_allocated_memory() / (1024 * 1024), 2))
     except Exception:
@@ -60,8 +67,10 @@ def empty_gpu_cache(device: str):
 class BaselineHFEngine(BaseGenerationEngine):
     """
     Unoptimized Baseline Generation Engine using pure HuggingFace Transformers (FP16).
-    - Enforces batch_size = 1 (sequential lock, no continuous batching).
-    - Uses standard KV cache (no PagedAttention, no vLLM).
+    - Each request runs with batch_size = 1 (single prompt per model.generate call, no Continuous Batching).
+    - Allows concurrent requests to enter model.generate() simultaneously without a mutex lock,
+      exposing real GPU compute contention and concurrent KV Cache VRAM growth / OOM.
+    - Uses standard contiguous KV cache (no PagedAttention, no vLLM).
     - Measures exact TTFT (Time to First Token), Decode time, Tokens/sec, and VRAM/MPS peak.
     """
 
@@ -70,8 +79,10 @@ class BaselineHFEngine(BaseGenerationEngine):
         self.device = detect_compute_device(self.config.device)
         self.tokenizer = None
         self.model = None
-        # Strict sequential lock to enforce batch_size=1 baseline behavior under concurrent load
-        self._inference_lock = threading.Lock()
+        # Lock ONLY for thread-safe model initialization (NOT for blocking concurrent generate() calls)
+        self._load_lock = threading.Lock()
+        self._stats_lock = threading.Lock()
+        self._active_requests = 0
 
         if not lazy_load and self.config.model_name != "mock":
             self._load_model()
@@ -85,46 +96,57 @@ class BaselineHFEngine(BaseGenerationEngine):
         return torch.float32
 
     def _load_model(self):
-        """Load HuggingFace CausalLM and Tokenizer in FP16."""
-        if self.model is not None or self.config.model_name == "mock":
-            return
+        """Load HuggingFace CausalLM and Tokenizer in FP16 directly onto target GPU/VRAM."""
+        with self._load_lock:
+            if self.model is not None or self.config.model_name == "mock":
+                return
 
-        dtype = self._resolve_torch_dtype()
-        model_id = self.config.model_name
-        logger.info(
-            f"[BaselineHFEngine] Loading '{model_id}' on device='{self.device}' "
-            f"with dtype='{dtype}' (batch_size=1, no vLLM, no PagedAttention)..."
-        )
-
-        try:
-            try:
-                self.tokenizer = AutoTokenizer.from_pretrained(model_id, local_files_only=True)
-                self.model = AutoModelForCausalLM.from_pretrained(
-                    model_id,
-                    torch_dtype=dtype,
-                    local_files_only=True,
-                )
-            except Exception:
-                self.tokenizer = AutoTokenizer.from_pretrained(model_id)
-                self.model = AutoModelForCausalLM.from_pretrained(
-                    model_id,
-                    torch_dtype=dtype,
-                )
-
-            if self.tokenizer.pad_token is None:
-                self.tokenizer.pad_token = self.tokenizer.eos_token
-
-            self.model.to(self.device)
-            self.model.eval()
-            vram_mb = get_gpu_memory_mb(self.device)
-            logger.info(f"[BaselineHFEngine] Model loaded successfully. Allocated GPU/MPS memory: {vram_mb} MB")
-        except Exception as e:
-            logger.warning(
-                f"[BaselineHFEngine] Could not load HuggingFace model '{model_id}' ({e}). "
-                f"Falling back to deterministic baseline synthesis mode."
+            dtype = self._resolve_torch_dtype()
+            model_id = self.config.model_name
+            logger.info(
+                f"[BaselineHFEngine] Loading '{model_id}' on device='{self.device}' "
+                f"with dtype='{dtype}' (batch_size=1, no vLLM, no PagedAttention)..."
             )
-            self.model = None
-            self.tokenizer = None
+
+            # Use device_map on CUDA so weights stream directly from disk to GPU VRAM
+            # instead of staging 15GB in System CPU RAM first.
+            load_kwargs = {
+                "torch_dtype": dtype,
+                "low_cpu_mem_usage": True,
+            }
+            if self.device.startswith("cuda"):
+                load_kwargs["device_map"] = "auto"
+
+            try:
+                try:
+                    self.tokenizer = AutoTokenizer.from_pretrained(model_id, local_files_only=True)
+                    self.model = AutoModelForCausalLM.from_pretrained(
+                        model_id,
+                        local_files_only=True,
+                        **load_kwargs,
+                    )
+                except Exception:
+                    self.tokenizer = AutoTokenizer.from_pretrained(model_id)
+                    self.model = AutoModelForCausalLM.from_pretrained(
+                        model_id,
+                        **load_kwargs,
+                    )
+
+                if self.tokenizer.pad_token is None:
+                    self.tokenizer.pad_token = self.tokenizer.eos_token
+
+                if not self.device.startswith("cuda"):
+                    self.model.to(self.device)
+                self.model.eval()
+                vram_mb = get_gpu_memory_mb(self.device)
+                logger.info(f"[BaselineHFEngine] Model loaded successfully. Allocated GPU/MPS memory: {vram_mb} MB")
+            except Exception as e:
+                logger.warning(
+                    f"[BaselineHFEngine] Could not load HuggingFace model '{model_id}' ({e}). "
+                    f"Falling back to deterministic baseline synthesis mode."
+                )
+                self.model = None
+                self.tokenizer = None
 
     def _build_chat_inputs(self, prompt: str, system_prompt: str) -> str:
         """Apply chat template if supported by tokenizer, otherwise standard instruction format."""
@@ -191,137 +213,149 @@ class BaselineHFEngine(BaseGenerationEngine):
         max_new_tokens: Optional[int] = None,
     ) -> GenerationResult:
         """
-        Run sequential (batch_size=1) FP16 inference and capture TTFT, Tokens/sec, Peak VRAM, and OOM.
+        Run unbatched (batch_size=1 per request) FP16 inference without a thread lock.
+        Concurrent calls execute simultaneously on the GPU, allocating independent KV caches
+        and exposing compounded latency and CUDA OOM under concurrent load.
         """
         sys_prompt = system_prompt or LEGAL_SYSTEM_PROMPT
         target_max_tokens = max_new_tokens or self.config.max_new_tokens
+        t_start = time.perf_counter()
 
-        # Acquire lock to enforce strict batch_size=1 sequential execution (Baseline bottleneck)
-        with self._inference_lock:
-            t_start = time.perf_counter()
+        if self.config.model_name != "mock" and self.model is None:
+            self._load_model()
 
-            if self.config.model_name != "mock" and self.model is None:
-                self._load_model()
+        if self.model is None or self.tokenizer is None:
+            return self._fallback_generate(prompt, t_start)
 
-            if self.model is None or self.tokenizer is None:
-                return self._fallback_generate(prompt, t_start)
+        with self._stats_lock:
+            if self._active_requests == 0 and self.device.startswith("cuda") and torch.cuda.is_available():
+                for i in range(torch.cuda.device_count()):
+                    torch.cuda.reset_peak_memory_stats(i)
+            self._active_requests += 1
 
-            if self.device.startswith("cuda") and torch.cuda.is_available():
-                torch.cuda.reset_peak_memory_stats()
+        vram_before = get_gpu_memory_mb(self.device)
 
-            vram_before = get_gpu_memory_mb(self.device)
+        try:
+            formatted_chat = self._build_chat_inputs(prompt, sys_prompt)
+            input_device = getattr(self.model, "device", self.device)
+            inputs = self.tokenizer(
+                formatted_chat,
+                return_tensors="pt",
+                truncation=True,
+                max_length=4096,
+            ).to(input_device)
 
-            try:
-                formatted_chat = self._build_chat_inputs(prompt, sys_prompt)
-                inputs = self.tokenizer(
-                    formatted_chat,
-                    return_tensors="pt",
-                    truncation=True,
-                    max_length=4096,
-                ).to(self.device)
+            prompt_tokens = int(inputs["input_ids"].shape[-1])
 
-                prompt_tokens = int(inputs["input_ids"].shape[-1])
+            streamer = TextIteratorStreamer(
+                self.tokenizer,
+                skip_prompt=True,
+                skip_special_tokens=True,
+                timeout=120.0,
+            )
 
-                streamer = TextIteratorStreamer(
-                    self.tokenizer,
-                    skip_prompt=True,
-                    skip_special_tokens=True,
-                )
+            gen_kwargs = dict(
+                **inputs,
+                streamer=streamer,
+                max_new_tokens=target_max_tokens,
+                do_sample=self.config.do_sample,
+                use_cache=self.config.use_cache,
+                pad_token_id=self.tokenizer.pad_token_id,
+            )
+            if self.config.do_sample and self.config.temperature > 0:
+                gen_kwargs["temperature"] = self.config.temperature
 
-                gen_kwargs = dict(
-                    **inputs,
-                    streamer=streamer,
-                    max_new_tokens=target_max_tokens,
-                    do_sample=self.config.do_sample,
-                    use_cache=self.config.use_cache,
-                    pad_token_id=self.tokenizer.pad_token_id,
-                )
-                if self.config.do_sample and self.config.temperature > 0:
-                    gen_kwargs["temperature"] = self.config.temperature
+            # Run model.generate in a thread so we can measure exact Time To First Token (TTFT)
+            error_holder = []
 
-                # Run model.generate in a thread so we can measure exact Time To First Token (TTFT)
-                error_holder = []
-
-                def _run_generate():
+            def _run_generate():
+                try:
+                    with torch.no_grad():
+                        self.model.generate(**gen_kwargs)
+                except BaseException as ex:
+                    error_holder.append(ex)
+                finally:
                     try:
-                        with torch.no_grad():
-                            self.model.generate(**gen_kwargs)
-                    except Exception as ex:
-                        error_holder.append(ex)
+                        streamer.end()
+                    except Exception:
+                        pass
 
-                gen_thread = threading.Thread(target=_run_generate)
-                t_gen_start = time.perf_counter()
-                gen_thread.start()
+            gen_thread = threading.Thread(target=_run_generate, daemon=True)
+            t_gen_start = time.perf_counter()
+            gen_thread.start()
 
-                ttft_ms = 0.0
-                first_token_received = False
-                generated_chunks = []
-                peak_vram = vram_before
+            ttft_ms = 0.0
+            first_token_received = False
+            generated_chunks = []
+            peak_vram = vram_before
 
-                for text_chunk in streamer:
-                    if not first_token_received and text_chunk:
-                        ttft_ms = (time.perf_counter() - t_gen_start) * 1000.0
-                        first_token_received = True
-                    generated_chunks.append(text_chunk)
-                    curr_vram = get_gpu_memory_mb(self.device)
-                    if curr_vram > peak_vram:
-                        peak_vram = curr_vram
+            for text_chunk in streamer:
+                if not first_token_received and text_chunk:
+                    ttft_ms = (time.perf_counter() - t_gen_start) * 1000.0
+                    first_token_received = True
+                generated_chunks.append(text_chunk)
+                curr_vram = get_gpu_memory_mb(self.device)
+                if curr_vram > peak_vram:
+                    peak_vram = curr_vram
 
-                gen_thread.join()
-                t_gen_end = time.perf_counter()
+            gen_thread.join()
+            t_gen_end = time.perf_counter()
 
-                if error_holder:
-                    raise error_holder[0]
+            if error_holder:
+                raise error_holder[0]
 
-                answer_text = "".join(generated_chunks).strip()
-                total_gen_ms = (t_gen_end - t_gen_start) * 1000.0
-                if not first_token_received:
-                    ttft_ms = total_gen_ms
-                decode_ms = max(0.0, total_gen_ms - ttft_ms)
+            answer_text = "".join(generated_chunks).strip()
+            total_gen_ms = (t_gen_end - t_gen_start) * 1000.0
+            if not first_token_received:
+                ttft_ms = total_gen_ms
+            decode_ms = max(0.0, total_gen_ms - ttft_ms)
 
-                # Count exact completion tokens
-                completion_ids = self.tokenizer.encode(answer_text, add_special_tokens=False)
-                completion_tokens = max(1, len(completion_ids)) if answer_text else 0
+            # Count exact completion tokens
+            completion_ids = self.tokenizer.encode(answer_text, add_special_tokens=False)
+            completion_tokens = max(1, len(completion_ids)) if answer_text else 0
 
-                total_gen_sec = total_gen_ms / 1000.0
-                tokens_per_sec = round(completion_tokens / total_gen_sec, 2) if total_gen_sec > 0 else 0.0
+            total_gen_sec = total_gen_ms / 1000.0
+            tokens_per_sec = round(completion_tokens / total_gen_sec, 2) if total_gen_sec > 0 else 0.0
 
-                vram_after = get_gpu_memory_mb(self.device)
-                peak_vram = get_peak_gpu_memory_mb(self.device, max(peak_vram, vram_after))
+            vram_after = get_gpu_memory_mb(self.device)
+            peak_vram = get_peak_gpu_memory_mb(self.device, max(peak_vram, vram_after))
 
+            return GenerationResult(
+                answer=answer_text,
+                ttft_ms=round(ttft_ms, 2),
+                decode_time_ms=round(decode_ms, 2),
+                total_generation_ms=round(total_gen_ms, 2),
+                tokens_per_sec=tokens_per_sec,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                vram_allocated_mb=vram_after,
+                peak_vram_mb=peak_vram,
+                oom_occurred=False,
+                engine_type="hf_baseline",
+                model_name=self.config.model_name,
+            )
+
+        except RuntimeError as e:
+            err_msg = str(e).lower()
+            if "out of memory" in err_msg:
+                logger.error(f"[BaselineHFEngine] OOM detected during generation: {e}")
+                empty_gpu_cache(self.device)
+                elapsed_ms = (time.perf_counter() - t_start) * 1000.0
                 return GenerationResult(
-                    answer=answer_text,
-                    ttft_ms=round(ttft_ms, 2),
-                    decode_time_ms=round(decode_ms, 2),
-                    total_generation_ms=round(total_gen_ms, 2),
-                    tokens_per_sec=tokens_per_sec,
-                    prompt_tokens=prompt_tokens,
-                    completion_tokens=completion_tokens,
-                    vram_allocated_mb=vram_after,
-                    peak_vram_mb=peak_vram,
-                    oom_occurred=False,
+                    answer="[ERROR: Out of Memory (OOM) during LLM generation]",
+                    ttft_ms=0.0,
+                    decode_time_ms=0.0,
+                    total_generation_ms=round(elapsed_ms, 2),
+                    tokens_per_sec=0.0,
+                    prompt_tokens=0,
+                    completion_tokens=0,
+                    vram_allocated_mb=get_gpu_memory_mb(self.device),
+                    peak_vram_mb=get_peak_gpu_memory_mb(self.device, vram_before),
+                    oom_occurred=True,
                     engine_type="hf_baseline",
                     model_name=self.config.model_name,
                 )
-
-            except RuntimeError as e:
-                err_msg = str(e).lower()
-                if "out of memory" in err_msg:
-                    logger.error(f"[BaselineHFEngine] OOM detected during generation: {e}")
-                    empty_gpu_cache(self.device)
-                    elapsed_ms = (time.perf_counter() - t_start) * 1000.0
-                    return GenerationResult(
-                        answer="[ERROR: Out of Memory (OOM) during LLM generation]",
-                        ttft_ms=0.0,
-                        decode_time_ms=0.0,
-                        total_generation_ms=round(elapsed_ms, 2),
-                        tokens_per_sec=0.0,
-                        prompt_tokens=0,
-                        completion_tokens=0,
-                        vram_allocated_mb=get_gpu_memory_mb(self.device),
-                        peak_vram_mb=get_peak_gpu_memory_mb(self.device, vram_before),
-                        oom_occurred=True,
-                        engine_type="hf_baseline",
-                        model_name=self.config.model_name,
-                    )
-                raise
+            raise
+        finally:
+            with self._stats_lock:
+                self._active_requests = max(0, self._active_requests - 1)

@@ -10,6 +10,7 @@ def detect_device() -> str:
     """Auto-detect optimal hardware acceleration device."""
     try:
         import torch
+        import torch._utils
         if torch.backends.mps.is_available():
             logger.info("Hardware acceleration: Apple Silicon Metal (MPS) detected")
             return "mps"
@@ -48,6 +49,15 @@ class HybridEmbedder:
                     self.config.dense_model_name,
                     device=self.device,
                 )
+
+            # Chuyển sang FP16 trên NVIDIA CUDA (Turing Tensor Cores trên Tesla T4) để tăng tốc 3-5x
+            if getattr(self.config, "use_fp16", False) and str(self.device).startswith("cuda"):
+                try:
+                    self.dense_model = self.dense_model.half()
+                    logger.info("Dense model converted to FP16 (half) for CUDA acceleration.")
+                except Exception as e:
+                    logger.warning(f"Could not convert dense model to half: {e}")
+
             logger.info("Dense model loaded successfully.")
         except Exception as e:
             logger.warning(f"Could not load SentenceTransformer ({e}). Dense embeddings will use dummy fallback if called.")

@@ -27,7 +27,10 @@ class HybridRetriever:
                 api_key=self.config.qdrant_api_key,
                 prefer_grpc=self.config.prefer_grpc,
             )
-        return QdrantClient(path=self.config.qdrant_storage_path)
+        return QdrantClient(
+            path=self.config.qdrant_storage_path,
+            force_disable_check_same_thread=True,
+        )
 
     def search_chunks(
         self,

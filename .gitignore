@@ -44,3 +44,5 @@ qdrant_storage/
 *.pth
 *.ckpt
 *.safetensors
+
+*.zip

@@ -1,0 +1,137 @@
+[
+  {
+    "id": "Q01",
+    "domain": "Ngoại giao - Biển hiệu cơ quan đại diện",
+    "question": "Đường kính hình Quốc huy và kích thước chữ trên biển hiệu của cơ quan đại diện Việt Nam ở nước ngoài được quy định như thế nào?",
+    "ground_truth_law_id": "01/2010/tt-bng",
+    "ground_truth_article_id": "7",
+    "ground_truth_clauses": "Khoản 4 (Điểm a, Điểm b) và Khoản 5 Điều 7",
+    "golden_answer": "1. Kết luận: Quốc huy đặt trên cùng, chính giữa biển hiệu với đường kính tối thiểu bằng 03 lần chiều cao chữ tên cơ quan đại diện bằng tiếng Việt; khổ chữ tên văn phòng trực thuộc, nhà riêng lớn hơn từ 1,2 đến 1,5 lần khổ chữ tên cơ quan đại diện.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 7] (Khoản 4 Điểm a, Điểm b và Khoản 5 Điều 7 Thông tư 01/2010/TT-BNG).\n3. Phân tích chi tiết:\n- Theo Điểm a Khoản 4 Điều 7: Quốc huy được đặt trên cùng, chính giữa theo chiều ngang của biển hiệu, đường kính hình Quốc huy tối thiểu bằng 03 lần chiều cao chữ tên cơ quan đại diện bằng tiếng Việt.\n- Theo Điểm b Khoản 4 Điều 7: Dưới hình Quốc huy lần lượt viết tên cơ quan đại diện, quốc hiệu, tên văn phòng trực thuộc, nhà riêng từ trên xuống dưới, cân giữa; khổ chữ tên văn phòng trực thuộc, nhà riêng lớn hơn khổ chữ tên cơ quan đại diện từ 1,2 đến 1,5 lần.\n- Theo Khoản 5 Điều 7: Biển hiệu viết bằng hai thứ tiếng (tiếng Việt viết trước, tiếng nước ngoài viết sau) bằng chữ in hoa, khổ chữ bằng nhau."
+  },
+  {
+    "id": "Q02",
+    "domain": "Ngoại giao - Treo Quốc huy và Quốc kỳ",
+    "question": "Quy định chung về việc treo Quốc huy và Quốc kỳ Việt Nam ngoài trời khi trời tối tại trụ sở cơ quan đại diện ở nước ngoài như thế nào?",
+    "ground_truth_law_id": "01/2010/tt-bng",
+    "ground_truth_article_id": "8",
+    "ground_truth_clauses": "Khoản 1, Khoản 2 và Khoản 3 Điều 8",
+    "golden_answer": "1. Kết luận: Trụ sở cơ quan đại diện và văn phòng trực thuộc bắt buộc phải treo Quốc huy và Quốc kỳ Việt Nam; khi treo Quốc kỳ Việt Nam ngoài trời vào buổi tối phải có đèn chiếu sáng.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 8] (Khoản 1, Khoản 2, Khoản 3 Điều 8 Thông tư 01/2010/TT-BNG).\n3. Phân tích chi tiết:\n- Khoản 1 Điều 8: Trụ sở cơ quan đại diện và văn phòng trực thuộc phải treo Quốc huy và Quốc kỳ Việt Nam.\n- Khoản 2 Điều 8: Quốc kỳ Việt Nam được treo trong các hoạt động lễ tiết đối ngoại của cơ quan đại diện.\n- Khoản 3 Điều 8: Quốc kỳ Việt Nam treo ngoài trời tại trụ sở cơ quan đại diện, văn phòng trực thuộc, nhà riêng phải có đèn chiếu sáng khi trời tối."
+  },
+  {
+    "id": "Q03",
+    "domain": "Ngoại giao - Vị trí treo Quốc huy",
+    "question": "Trường hợp trụ sở cơ quan đại diện nằm trong một tòa nhà văn phòng mà vì lý do kiến trúc không treo được Quốc huy phía trên cửa chính thì xử lý thế nào?",
+    "ground_truth_law_id": "01/2010/tt-bng",
+    "ground_truth_article_id": "9",
+    "ground_truth_clauses": "Khoản 1 và Khoản 2 Điều 9",
+    "golden_answer": "1. Kết luận: Nếu vì lý do kiến trúc không treo được Quốc huy phía trên cửa chính của văn phòng làm việc thì Quốc huy được treo tại tiền sảnh trong văn phòng, trực diện với cửa chính.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 9] (Khoản 1 và Khoản 2 Điều 9 Thông tư 01/2010/TT-BNG).\n3. Phân tích chi tiết:\n- Khoản 1 Điều 9: Nếu trụ sở cơ quan đại diện, văn phòng trực thuộc là một tòa nhà riêng, Quốc huy treo tại mặt tiền, phía trên cửa chính tòa nhà.\n- Khoản 2 Điều 9: Nếu là một diện tích nằm trong tòa nhà văn phòng, Quốc huy được treo phía trên cửa chính vào văn phòng làm việc; trường hợp vì lý do kiến trúc không treo được phía trên cửa chính thì Quốc huy được treo tại tiền sảnh trong văn phòng, trực diện với cửa chính."
+  },
+  {
+    "id": "Q04",
+    "domain": "Ngoại giao - Phòng tiếp khách đối ngoại",
+    "question": "Vị trí đặt Quốc kỳ Việt Nam và ảnh hoặc tượng Chủ tịch Hồ Chí Minh trong phòng tiếp khách đối ngoại tại cơ quan đại diện được quy định ra sao?",
+    "ground_truth_law_id": "01/2010/tt-bng",
+    "ground_truth_article_id": "11",
+    "ground_truth_clauses": "Khoản 1 và Khoản 2 Điều 11",
+    "golden_answer": "1. Kết luận: Ảnh hoặc tượng Chủ tịch Hồ Chí Minh đặt ở chính giữa phía sau nơi ngồi của người chủ trì tiếp khách; Quốc kỳ Việt Nam treo trên cột cờ đặt phía bên trái ảnh hoặc tượng (nhìn từ phía đối diện), đỉnh ảnh hoặc tượng không cao hơn đỉnh ngôi sao vàng trên Quốc kỳ.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 11] (Khoản 1 và Khoản 2 Điều 11 Thông tư 01/2010/TT-BNG).\n3. Phân tích chi tiết:\n- Khoản 1 Điều 11: Phòng tiếp khách đối ngoại tại trụ sở cơ quan đại diện, văn phòng trực thuộc hay nhà riêng có Quốc kỳ Việt Nam và treo ảnh hoặc đặt tượng Chủ tịch Hồ Chí Minh phía sau nơi ngồi tiếp khách của người chủ trì.\n- Khoản 2 Điều 11: Treo ảnh hoặc đặt tượng Chủ tịch Hồ Chí Minh ở chính giữa, Quốc kỳ Việt Nam treo trên cột cờ đặt phía bên trái ảnh hoặc tượng nếu nhìn từ phía đối diện; đỉnh của ảnh hoặc tượng Chủ tịch Hồ Chí Minh không cao hơn đỉnh ngôi sao vàng trong Quốc kỳ Việt Nam khi treo trên cột cờ."
+  },
+  {
+    "id": "Q05",
+    "domain": "Ngoại giao - Cắm Quốc kỳ trên xe riêng",
+    "question": "Khi nào xe riêng của người đứng đầu cơ quan đại diện Việt Nam ở nước ngoài không cắm Quốc kỳ Việt Nam?",
+    "ground_truth_law_id": "01/2010/tt-bng",
+    "ground_truth_article_id": "13",
+    "ground_truth_clauses": "Khoản 1 và Khoản 2 Điều 13",
+    "golden_answer": "1. Kết luận: Xe riêng của người đứng đầu cơ quan đại diện không cắm Quốc kỳ Việt Nam khi đi trong đội hình đoàn xe đón tiếp đoàn Việt Nam thăm quốc gia hay tổ chức quốc tế tiếp nhận mà xe ô tô của Trưởng đoàn Việt Nam đã có cắm Quốc kỳ Việt Nam.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 13] (Khoản 1 và Khoản 2 Điều 13 Thông tư 01/2010/TT-BNG).\n3. Phân tích chi tiết:\n- Khoản 1 Điều 13: Quốc kỳ Việt Nam cắm trên xe riêng của người đứng đầu cơ quan đại diện khi sử dụng xe hoạt động đối ngoại phù hợp với quy định, thông lệ lễ tân của quốc gia, tổ chức quốc tế tiếp nhận.\n- Khoản 2 Điều 13: Xe riêng của người đứng đầu cơ quan đại diện không cắm Quốc kỳ Việt Nam khi đi trong đội hình đoàn xe đón tiếp đoàn Việt Nam thăm quốc gia hay tổ chức quốc tế tiếp nhận khi xe ô tô của Trưởng đoàn Việt Nam có cắm Quốc kỳ Việt Nam."
+  },
+  {
+    "id": "Q06",
+    "domain": "Ngoại giao - Treo ảnh lãnh đạo trong hoạt động đối ngoại",
+    "question": "Trong hoạt động đối ngoại do cơ quan đại diện tổ chức có treo ảnh lãnh đạo hai nước thì vị trí và loại ảnh lãnh đạo Việt Nam được quy định như thế nào?",
+    "ground_truth_law_id": "01/2010/tt-bng",
+    "ground_truth_article_id": "15",
+    "ground_truth_clauses": "Khoản 1, Khoản 2 và Khoản 3 Điều 15",
+    "golden_answer": "1. Kết luận: Ảnh lãnh đạo hai quốc gia treo song song, cao ngang nhau, cỡ ảnh tương đương và cùng khung; treo ảnh Chủ tịch Hồ Chí Minh nếu nước tiếp nhận treo ảnh lãnh tụ dân tộc, hoặc ảnh Chủ tịch nước nếu nước tiếp nhận treo ảnh nguyên thủ đương nhiệm; nếu do cơ quan đại diện tổ chức thì ảnh lãnh đạo Việt Nam treo bên phải theo hướng nhìn vào ảnh.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 15] (Khoản 1, Khoản 2 và Khoản 3 Điều 15 Thông tư 01/2010/TT-BNG).\n3. Phân tích chi tiết:\n- Khoản 1 Điều 15: Ảnh lãnh đạo hai quốc gia treo song song, cao ngang nhau với cỡ ảnh tương đương và khung ảnh giống nhau.\n- Khoản 2 Điều 15: Treo ảnh Chủ tịch Hồ Chí Minh nếu quốc gia tiếp nhận treo ảnh lãnh tụ dân tộc; treo ảnh Chủ tịch nước nếu quốc gia tiếp nhận treo ảnh nguyên thủ quốc gia đương nhiệm.\n- Khoản 3 Điều 15: Nếu hoạt động đối ngoại do cơ quan đại diện tổ chức, ảnh lãnh đạo Việt Nam treo bên phải, ảnh lãnh đạo quốc gia tiếp nhận treo bên trái theo hướng nhìn vào ảnh."
+  },
+  {
+    "id": "Q07",
+    "domain": "Kinh doanh Casino - Vi phạm kiểm soát nội bộ và người quản lý",
+    "question": "Hành vi bố trí người quản lý, điều hành Điểm kinh doanh casino không đáp ứng đầy đủ điều kiện theo quy định pháp luật bị áp dụng hình thức xử phạt bổ sung nào?",
+    "ground_truth_law_id": "03/2017/nđ-cp",
+    "ground_truth_article_id": "54",
+    "ground_truth_clauses": "Khoản 3 và Khoản 4 Điều 54",
+    "golden_answer": "1. Kết luận: Ngoài hình thức phạt tiền, hành vi bố trí người quản lý, điều hành Điểm kinh doanh casino không đáp ứng đầy đủ điều kiện còn bị áp dụng hình thức xử phạt bổ sung là tước quyền sử dụng Giấy chứng nhận đủ điều kiện kinh doanh casino từ 06 tháng đến 12 tháng.\n2. Căn cứ pháp lý: [Văn bản: 03/2017/nđ-cp, Điều 54] (Khoản 1, Khoản 2, Khoản 3 và Khoản 4 Điều 54 Nghị định 03/2017/NĐ-CP).\n3. Phân tích chi tiết:\n- Khoản 3 Điều 54: Xử phạt tiền đối với hành vi bố trí người quản lý, điều hành Điểm kinh doanh casino không đáp ứng đầy đủ điều kiện theo quy định của pháp luật.\n- Khoản 4 Điều 54: Hình thức xử phạt bổ sung là tước quyền sử dụng Giấy chứng nhận đủ điều kiện kinh doanh casino từ 06 tháng đến 12 tháng đối với hành vi vi phạm quy định tại Khoản 3 Điều 54."
+  },
+  {
+    "id": "Q08",
+    "domain": "Kinh doanh Casino - Vi phạm quy định trả thưởng",
+    "question": "Hành vi cố tình kéo dài thời gian trả thưởng hoặc xác nhận tiền trúng thưởng casino không đúng đối tượng bị xử phạt bổ sung và khắc phục hậu quả như thế nào?",
+    "ground_truth_law_id": "03/2017/nđ-cp",
+    "ground_truth_article_id": "55",
+    "ground_truth_clauses": "Khoản 1, Khoản 2, Khoản 3 và Khoản 4 (Điểm a, Điểm b) Điều 55",
+    "golden_answer": "1. Kết luận: Hành vi xác nhận tiền trúng thưởng không đúng đối tượng hoặc không đúng giá trị thực tế bị tước quyền sử dụng Giấy chứng nhận đủ điều kiện kinh doanh casino từ 03 đến 06 tháng; đồng thời buộc trả thưởng đúng quy định và buộc thu hồi giấy xác nhận tiền trúng thưởng sai quy định.\n2. Căn cứ pháp lý: [Văn bản: 03/2017/nđ-cp, Điều 55] (Khoản 1, Khoản 2, Khoản 3 và Khoản 4 Điểm a, b Điều 55 Nghị định 03/2017/NĐ-CP).\n3. Phân tích chi tiết:\n- Khoản 1 và Khoản 2 Điều 55: Phạt tiền đối với hành vi cố tình kéo dài thời gian trả thưởng không có lý do chính đáng và hành vi xác nhận tiền trúng thưởng không đúng đối tượng hoặc không đúng giá trị trúng thưởng thực tế.\n- Khoản 3 Điều 55: Xử phạt bổ sung tước quyền sử dụng Giấy chứng nhận đủ điều kiện kinh doanh casino từ 03 tháng đến 06 tháng đối với vi phạm tại Khoản 2.\n- Khoản 4 Điều 55: Biện pháp khắc phục hậu quả gồm: (Điểm a) Buộc thực hiện trả thưởng cho người chơi theo đúng yêu cầu và thể lệ trò chơi; (Điểm b) Buộc thu hồi giấy xác nhận tiền trúng thưởng đối với hành vi vi phạm tại Khoản 2."
+  },
+  {
+    "id": "Q09",
+    "domain": "Xây dựng - Chi phí trong giá ca máy thi công",
+    "question": "Giá ca máy và thiết bị thi công xây dựng chưa bao gồm những khoản chi phí nào?",
+    "ground_truth_law_id": "06/2016/tt-bxd",
+    "ground_truth_article_id": "26",
+    "ground_truth_clauses": "Khoản 2 Điều 26",
+    "golden_answer": "1. Kết luận: Giá ca máy và thiết bị thi công xây dựng chưa bao gồm chi phí xây dựng nhà bao che cho máy, nền móng máy, hệ thống cấp điện, khí nén, cấp thoát nước tại hiện trường và chi phí lắp đặt, tháo dỡ một số loại máy đặc thù.\n2. Căn cứ pháp lý: [Văn bản: 06/2016/tt-bxd, Điều 26] (Khoản 2 Điều 26 Thông tư 06/2016/TT-BXD).\n3. Phân tích chi tiết:\n- Theo Khoản 2 Điều 26 Thông tư 06/2016/TT-BXD: Giá ca máy và thiết bị thi công xây dựng chưa gồm chi phí xây dựng nhà bao che cho máy, nền móng máy, hệ thống cấp điện, khí nén, hệ thống cấp thoát nước tại hiện trường, lắp đặt, tháo dỡ một số loại máy (như trạm trộn bê tông xi măng, trạm trộn bê tông nhựa, cần trục di chuyển trên ray, cần trục tháp và các thiết bị có tính chất tương tự)."
+  },
+  {
+    "id": "Q10",
+    "domain": "Xây dựng - Phương pháp xác định giá ca máy",
+    "question": "Trình tự xác định giá ca máy và thiết bị thi công xây dựng được thực hiện theo các bước nào?",
+    "ground_truth_law_id": "06/2016/tt-bxd",
+    "ground_truth_article_id": "27",
+    "ground_truth_clauses": "Khoản 1 (Điểm a, Điểm b, Điểm c) và Khoản 2 Điều 27",
+    "golden_answer": "1. Kết luận: Giá ca máy và thiết bị thi công xây dựng được xác định theo trình tự 3 bước: lập danh mục máy, xác định định mức hao phí và tính toán giá ca máy.\n2. Căn cứ pháp lý: [Văn bản: 06/2016/tt-bxd, Điều 27] (Khoản 1 Điểm a, b, c và Khoản 2 Điều 27 Thông tư 06/2016/TT-BXD).\n3. Phân tích chi tiết:\n- Theo Khoản 1 Điều 27: Giá ca máy và thiết bị thi công xây dựng được xác định theo trình tự:\n  + Điểm a: Lập danh mục máy và thiết bị thi công xây dựng;\n  + Điểm b: Xác định các định mức hao phí tính giá ca máy và thiết bị thi công xây dựng;\n  + Điểm c: Tính toán giá ca máy và thiết bị thi công xây dựng.\n- Theo Khoản 2 Điều 27: Phương pháp xác định cụ thể được hướng dẫn tại Phụ lục số 6 của Thông tư 06/2016/TT-BXD."
+  },
+  {
+    "id": "Q11",
+    "domain": "An toàn lao động - Vận chuyển đá bằng băng tải",
+    "question": "Khi vận chuyển đá bằng hệ thống băng tải thì cần đảm bảo những yêu cầu kỹ thuật an toàn nào?",
+    "ground_truth_law_id": "02/2012/tt-blđtbxh",
+    "ground_truth_article_id": "18",
+    "ground_truth_clauses": "Khoản 1 Điều 18",
+    "golden_answer": "1. Kết luận: Hệ thống băng tải vận chuyển đá phải có tín hiệu chuông, đèn, hệ thống ngắt tự động ở các máy rót vật liệu khi băng tải gặp sự cố và bộ phận dừng băng khẩn cấp đặt dọc theo tuyến băng.\n2. Căn cứ pháp lý: [Văn bản: 02/2012/tt-blđtbxh, Điều 18] (Khoản 1 Điều 18 Thông tư 02/2012/TT-BLĐTBXH).\n3. Phân tích chi tiết:\n- Theo Khoản 1 Điều 18 Thông tư 02/2012/TT-BLĐTBXH: Hệ thống băng tải phải có tín hiệu (chuông, đèn), các máy rót vật liệu vào băng phải có hệ thống ngắt tự động khi băng tải gặp sự cố, đồng thời phải có bộ phận dừng băng khẩn cấp đặt dọc theo tuyến băng."
+  },
+  {
+    "id": "Q12",
+    "domain": "Giao thông vận tải - Quản lý vé thu giá dịch vụ đường bộ",
+    "question": "Vé thu giá dịch vụ sử dụng đường bộ phát hành cho một trạm thu thì có giá trị sử dụng tại trạm thu khác không?",
+    "ground_truth_law_id": "35/2016/tt-bgtvt",
+    "ground_truth_article_id": "9",
+    "ground_truth_clauses": "Khoản 2 Điều 9",
+    "golden_answer": "1. Kết luận: Không. Vé thu giá dịch vụ sử dụng đường bộ phát hành cho trạm thu nào thì chỉ có giá trị sử dụng tại trạm thu đó.\n2. Căn cứ pháp lý: [Văn bản: 35/2016/tt-bgtvt, Điều 9] (Khoản 2 Điều 9 Thông tư 35/2016/TT-BGTVT).\n3. Phân tích chi tiết:\n- Theo Khoản 2 Điều 9 Thông tư 35/2016/TT-BGTVT quy định về quản lý vé thu giá dịch vụ sử dụng đường bộ: Vé thu giá dịch vụ sử dụng đường bộ phát hành cho trạm thu nào thì chỉ có giá trị sử dụng tại trạm thu đó."
+  },
+  {
+    "id": "Q13",
+    "domain": "Khoa học & Công nghệ - Thử nghiệm xác định hàm lượng vàng",
+    "question": "Tổ chức đăng ký chỉ định thử nghiệm xác định hàm lượng vàng cần chuẩn bị quy trình và danh mục thiết bị như thế nào?",
+    "ground_truth_law_id": "22/2013/tt-bkhcn",
+    "ground_truth_article_id": "9",
+    "ground_truth_clauses": "Khoản 4 Điều 9",
+    "golden_answer": "1. Kết luận: Tổ chức đăng ký chỉ định thử nghiệm xác định hàm lượng vàng phải nộp hồ sơ kèm theo quy trình thử nghiệm xác định hàm lượng vàng và danh mục máy móc, thiết bị, chất chuẩn phục vụ việc thử nghiệm theo mẫu tại Phụ lục II.\n2. Căn cứ pháp lý: [Văn bản: 22/2013/tt-bkhcn, Điều 9] (Khoản 4 Điều 9 Thông tư 22/2013/TT-BKHCN).\n3. Phân tích chi tiết:\n- Theo Khoản 4 Điều 9 Thông tư 22/2013/TT-BKHCN: Hồ sơ chỉ định tổ chức thử nghiệm xác định hàm lượng vàng bao gồm quy trình thử nghiệm xác định hàm lượng vàng và danh mục máy móc, thiết bị, chất chuẩn phục vụ việc thử nghiệm xác định hàm lượng vàng theo mẫu quy định tại Phụ lục II."
+  },
+  {
+    "id": "Q14",
+    "domain": "Cứu trợ quốc tế - Tiếp nhận viện trợ quốc tế khẩn cấp",
+    "question": "Hồ sơ phê duyệt việc tiếp nhận viện trợ quốc tế khẩn cấp để cứu trợ cần có văn bản gì từ phía bên viện trợ?",
+    "ground_truth_law_id": "50/2020/nđ-cp",
+    "ground_truth_article_id": "8",
+    "ground_truth_clauses": "Điểm b Khoản 3 Điều 8",
+    "golden_answer": "1. Kết luận: Cần có văn bản của bên viện trợ thông báo hoặc thỏa thuận viện trợ và danh mục các khoản viện trợ kèm theo bản dịch tiếng Việt.\n2. Căn cứ pháp lý: [Văn bản: 50/2020/nđ-cp, Điều 8] (Điểm b Điều 8 Nghị định 50/2020/NĐ-CP).\n3. Phân tích chi tiết:\n- Theo Điểm b Điều 8 Nghị định 50/2020/NĐ-CP về phê duyệt việc tiếp nhận viện trợ quốc tế khẩn cấp để cứu trợ: Hồ sơ phải bao gồm văn bản của bên viện trợ thông báo hoặc thỏa thuận viện trợ, danh mục các khoản viện trợ (có bản dịch tiếng Việt kèm theo)."
+  },
+  {
+    "id": "Q15",
+    "domain": "Văn hóa cơ sở - Đạo đức nghề nghiệp viên chức",
+    "question": "Tiêu chuẩn chung về đạo đức nghề nghiệp đối với viên chức chuyên ngành văn hóa cơ sở được quy định như thế nào?",
+    "ground_truth_law_id": "06/2016/ttlt-bvhttdl-bnv",
+    "ground_truth_article_id": "3",
+    "ground_truth_clauses": "Khoản 1, Khoản 2, Khoản 3 và Khoản 4 Điều 3",
+    "golden_answer": "1. Kết luận: Viên chức chuyên ngành văn hóa cơ sở phải có trách nhiệm cao với công việc, tuân thủ pháp luật, có ý thức học tập nâng cao trình độ, trung thực, khách quan, khiêm tốn khi tiếp xúc nhân dân và có ý thức phối hợp, giúp đỡ đồng nghiệp.\n2. Căn cứ pháp lý: [Văn bản: 06/2016/ttlt-bvhttdl-bnv, Điều 3] (Khoản 1, Khoản 2, Khoản 3 và Khoản 4 Điều 3 Thông tư liên tịch 06/2016/TTLT-BVHTTDL-BNV).\n3. Phân tích chi tiết:\n- Khoản 1 Điều 3: Có trách nhiệm cao với công việc được giao, tuân thủ pháp luật, thực hiện đúng và đầy đủ nghĩa vụ viên chức.\n- Khoản 2 Điều 3: Có ý thức học tập nâng cao trình độ chuyên môn nghiệp vụ về công tác văn hóa cơ sở.\n- Khoản 3 Điều 3: Trung thực, khách quan, thẳng thắn, làm việc khoa học; thái độ khiêm tốn, đúng mực khi tiếp xúc với nhân dân; thực hành tiết kiệm, chống lãng phí.\n- Khoản 4 Điều 3: Có ý thức phối hợp, giúp đỡ đồng nghiệp, chia sẻ kinh nghiệm trong công tác."
+  }
+]

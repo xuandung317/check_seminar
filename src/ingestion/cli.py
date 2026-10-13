@@ -88,7 +88,9 @@ def main():
     run_group.add_argument("--full", action="store_true", help="Ingest the entire corpus (~391k chunks)")
     run_parser.add_argument("--recreate", action="store_true", help="Recreate collection from scratch")
     run_parser.add_argument("--no-resume", action="store_true", help="Do not resume from checkpoint")
-    run_parser.add_argument("--batch-size", type=int, default=256, help="Batch size for embedding and upsert")
+    run_parser.add_argument("--batch-size", type=int, default=512, help="Batch size for embedding and upsert")
+    run_parser.add_argument("--dense-batch-size", type=int, default=256, help="SentenceTransformer encode batch size")
+    run_parser.add_argument("--no-fp16", action="store_true", help="Disable FP16 dense encoding on CUDA")
 
     # Command: verify
     verify_parser = subparsers.add_parser("verify", help="Verify Qdrant collection status and test query")
@@ -102,6 +104,10 @@ def main():
 
     if hasattr(args, "batch_size") and args.batch_size:
         config.batch_size = args.batch_size
+    if hasattr(args, "dense_batch_size") and args.dense_batch_size:
+        config.dense_batch_size = args.dense_batch_size
+    if hasattr(args, "no_fp16") and args.no_fp16:
+        config.use_fp16 = False
 
     if args.command == "run":
         handle_run(args, config)
