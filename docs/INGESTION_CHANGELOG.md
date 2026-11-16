@@ -1,6 +1,6 @@
 # Ingestion Changelog (Tối Ưu Hóa & Sửa Lỗi)
 
-> **Ghi chú về Collection name:** Tên collection mặc định trong `src/ingestion/config.py` được đặt là `vietnamese_legal_knowledge_v2` (thay vì `vietnamese_legal_knowledge` ở bản clone đầu tiên) để tránh ghi đè collection cũ và cho phép chạy song song đối chiếu.
+> **Ghi chú về Collection name:** Tên collection mặc định trong `src/ingestion/config.py` được đặt là `vietnamese_legal_knowledge_v2` (thay vì `vietnamese_legal_knowledge`) để tránh ghi đè collection cũ và cho phép chạy song song đối chiếu.
 
 ---
 
