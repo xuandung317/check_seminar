@@ -4,7 +4,7 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional  
 from tqdm import tqdm
 from qdrant_client.http import models
 
@@ -125,7 +125,12 @@ class IngestionPipeline:
                     pbar.update(len(batch_chunks))
                     self.save_checkpoint(current_offset, total_processed, is_completed=False)
                 else:
+                    # Log để audit, sau đó RAISE – tránh checkpoint nhảy qua batch bị mất
                     self.log_failed_batch(batch_chunks, "Upsert retries exhausted")
+                    raise RuntimeError(
+                        f"Batch upsert failed at offset {current_offset} "
+                        f"({len(batch_chunks)} chunks). Checkpoint NOT advanced."
+                    )
 
                 batch_chunks = []
                 batch_count += 1
@@ -139,6 +144,10 @@ class IngestionPipeline:
                 self.save_checkpoint(current_offset, total_processed, is_completed=(sample_limit is None))
             else:
                 self.log_failed_batch(batch_chunks, "Upsert retries exhausted")
+                raise RuntimeError(
+                    f"Trailing batch upsert failed ({len(batch_chunks)} chunks). "
+                    "Checkpoint NOT advanced. Re-run to retry from last safe offset."
+                )
 
         pbar.close()
 
@@ -177,6 +186,7 @@ class IngestionPipeline:
                 "article_title": chunk.article_title,
                 "clause_id": chunk.clause_id,
                 "point_id": chunk.point_id,
+                "point_label": chunk.point_label,           # Nhãn Điểm pháp lý thực tế (a/b/c) hoặc None
                 "sentence_id": chunk.sentence_id,
                 "year": chunk.year,
                 "doc_type": chunk.doc_type,
