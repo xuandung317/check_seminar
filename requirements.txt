@@ -9,6 +9,7 @@ torch>=2.2.0
 transformers>=4.40.0
 accelerate>=0.30.0
 sentence-transformers>=3.0.0
+pyvi==0.1.1                # Vietnamese word segmentation required by vietnamese-bi-encoder
 fastembed>=0.3.0
 
 # API Serving

@@ -39,9 +39,9 @@ class HybridRetriever:
         filter_dict: Optional[Dict[str, Any]] = None,
     ) -> List[RetrievedChunk]:
         """Perform Hybrid Search on Qdrant and return list of RetrievedChunk objects."""
-        # 1. Generate query embeddings
-        dense_vecs, sparse_vecs = self.embedder.embed_batch([query])
-        dense_query = dense_vecs[0]
+        # 1. Generate query embeddings (sparse uses the BM25 query encoding, not the document one)
+        dense_query = self.embedder.embed_dense([query])[0]
+        sparse_vecs = self.embedder.embed_sparse_query([query]) if self.config.fusion_mode == "rrf" else None
 
         # 2. Build Qdrant filter if provided
         qdrant_filter = None

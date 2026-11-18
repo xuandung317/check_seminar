@@ -40,6 +40,7 @@ class RAGResponse:
     decode_time_ms: float = 0.0
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    finish_reason: str = ""
     vram_peak_mb: float = 0.0
     oom: bool = False
     guardrail_passed: bool = True
@@ -165,6 +166,7 @@ class ParetoRAGPipeline:
             decode_time_ms=gen_res.decode_time_ms,
             prompt_tokens=gen_res.prompt_tokens,
             completion_tokens=gen_res.completion_tokens,
+            finish_reason=gen_res.finish_reason,
             vram_peak_mb=gen_res.peak_vram_mb,
             oom=gen_res.oom_occurred,
             guardrail_passed=True,

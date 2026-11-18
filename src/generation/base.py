@@ -10,7 +10,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 class GenerationConfig:
     """Configuration for LLM Generation Engine (loaded from YAML experiment configs)."""
     engine_type: str = "hf_baseline"          # "hf_baseline", "vllm", "quantized"
-    model_name: str = "Qwen/Qwen2.5-0.5B-Instruct"
+    model_name: str = "Qwen/Qwen2.5-7B-Instruct:featherless-ai"
     torch_dtype: str = "float16"              # "float16", "bfloat16", "float32"
     batch_size: int = 1                       # Baseline enforces sequential batch_size=1
     use_vllm: bool = False
@@ -47,6 +47,7 @@ class GenerationResult:
     tokens_per_sec: float = 0.0               # Output throughput (tokens/s)
     prompt_tokens: int = 0                    # Input context length in tokens
     completion_tokens: int = 0                # Generated answer length in tokens
+    finish_reason: str = ""                  # "stop" (EOS) | "length" (hit max_new_tokens); empty on error
     vram_allocated_mb: float = 0.0            # GPU/MPS memory allocated before/after
     peak_vram_mb: float = 0.0                 # Peak GPU/MPS memory during generation
     oom_occurred: bool = False                # Flag indicating CUDA/MPS Out-Of-Memory

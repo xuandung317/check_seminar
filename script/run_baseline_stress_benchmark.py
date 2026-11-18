@@ -3,12 +3,15 @@ import gc
 import json
 import math
 import multiprocessing as mp
+import os
 import re
 import socket
 import statistics
 import threading
 import time
-import types
+
+# Tắt cảnh báo fork song song của HuggingFace Tokenizers
+os.environ["TOKENIZERS_PARALLELISM"] = "false"
 import urllib.error
 import urllib.request
 from collections import Counter
@@ -16,165 +19,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import torch
-from transformers import TextIteratorStreamer
 
-from src.generation.base import GenerationResult
-from src.generation.baseline_engine import (
-    empty_gpu_cache,
-    get_gpu_memory_mb,
-    get_peak_gpu_memory_mb,
-)
-from src.generation.prompt_templates import LEGAL_SYSTEM_PROMPT
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SCRIPT_DIR = Path(__file__).resolve().parent
-DEFAULT_GOLDEN_PATH = SCRIPT_DIR / "golden_qa_benchmark.json"
+DEFAULT_GOLDEN_PATH = SCRIPT_DIR / "golden_qa_100.json"
 DEFAULT_OUTPUT_DIR = Path("/kaggle/working/results/baseline_v2") if Path("/kaggle/working").exists() else (BASE_DIR / "results" / "baseline_v2")
 
 # ==============================================================================
-# 1. BỘ CÂU HỎI & ĐÁP ÁN CHUẨN (GOLDEN QA DATASET - NHÚNG SẴN TRONG FILE)
-# ==============================================================================
-BUILTIN_GOLDEN_QA: List[Dict[str, Any]] = [
-    {
-        "id": "Q01",
-        "domain": "Ngoại giao - Biển hiệu cơ quan đại diện",
-        "question": "Đường kính hình Quốc huy và kích thước chữ trên biển hiệu của cơ quan đại diện Việt Nam ở nước ngoài được quy định như thế nào?",
-        "ground_truth_law_id": "01/2010/tt-bng",
-        "ground_truth_article_id": "7",
-        "ground_truth_clauses": "Khoản 4 (Điểm a, Điểm b) và Khoản 5 Điều 7",
-        "golden_answer": "1. Kết luận: Quốc huy đặt trên cùng, chính giữa biển hiệu với đường kính tối thiểu bằng 03 lần chiều cao chữ tên cơ quan đại diện bằng tiếng Việt; khổ chữ tên văn phòng trực thuộc, nhà riêng lớn hơn từ 1,2 đến 1,5 lần khổ chữ tên cơ quan đại diện.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 7] (Khoản 4 Điểm a, Điểm b và Khoản 5 Điều 7 Thông tư 01/2010/TT-BNG).\n3. Phân tích chi tiết: Biển hiệu viết bằng hai thứ tiếng (tiếng Việt viết trước, tiếng nước ngoài viết sau) bằng chữ in hoa, khổ chữ bằng nhau.",
-    },
-    {
-        "id": "Q02",
-        "domain": "Ngoại giao - Treo Quốc huy và Quốc kỳ",
-        "question": "Quy định chung về việc treo Quốc huy và Quốc kỳ Việt Nam ngoài trời khi trời tối tại trụ sở cơ quan đại diện ở nước ngoài như thế nào?",
-        "ground_truth_law_id": "01/2010/tt-bng",
-        "ground_truth_article_id": "8",
-        "ground_truth_clauses": "Khoản 1, Khoản 2 và Khoản 3 Điều 8",
-        "golden_answer": "1. Kết luận: Trụ sở cơ quan đại diện và văn phòng trực thuộc bắt buộc phải treo Quốc huy và Quốc kỳ Việt Nam; khi treo Quốc kỳ Việt Nam ngoài trời vào buổi tối phải có đèn chiếu sáng.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 8] (Khoản 1, Khoản 2, Khoản 3 Điều 8 Thông tư 01/2010/TT-BNG).",
-    },
-    {
-        "id": "Q03",
-        "domain": "Ngoại giao - Vị trí treo Quốc huy",
-        "question": "Trường hợp trụ sở cơ quan đại diện nằm trong một tòa nhà văn phòng mà vì lý do kiến trúc không treo được Quốc huy phía trên cửa chính thì xử lý thế nào?",
-        "ground_truth_law_id": "01/2010/tt-bng",
-        "ground_truth_article_id": "9",
-        "ground_truth_clauses": "Khoản 1 và Khoản 2 Điều 9",
-        "golden_answer": "1. Kết luận: Nếu vì lý do kiến trúc không treo được Quốc huy phía trên cửa chính của văn phòng làm việc thì Quốc huy được treo tại tiền sảnh trong văn phòng, trực diện với cửa chính.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 9] (Khoản 1 và Khoản 2 Điều 9 Thông tư 01/2010/TT-BNG).",
-    },
-    {
-        "id": "Q04",
-        "domain": "Ngoại giao - Phòng tiếp khách đối ngoại",
-        "question": "Vị trí đặt Quốc kỳ Việt Nam và ảnh hoặc tượng Chủ tịch Hồ Chí Minh trong phòng tiếp khách đối ngoại tại cơ quan đại diện được quy định ra sao?",
-        "ground_truth_law_id": "01/2010/tt-bng",
-        "ground_truth_article_id": "11",
-        "ground_truth_clauses": "Khoản 1 và Khoản 2 Điều 11",
-        "golden_answer": "1. Kết luận: Ảnh hoặc tượng Chủ tịch Hồ Chí Minh đặt ở chính giữa phía sau nơi ngồi của người chủ trì; Quốc kỳ Việt Nam treo trên cột cờ đặt phía bên trái ảnh hoặc tượng (nhìn từ phía đối diện), đỉnh ảnh hoặc tượng không cao hơn đỉnh ngôi sao vàng trên Quốc kỳ.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 11] (Khoản 1 và Khoản 2 Điều 11 Thông tư 01/2010/TT-BNG).",
-    },
-    {
-        "id": "Q05",
-        "domain": "Ngoại giao - Cắm Quốc kỳ trên xe riêng",
-        "question": "Khi nào xe riêng của người đứng đầu cơ quan đại diện Việt Nam ở nước ngoài không cắm Quốc kỳ Việt Nam?",
-        "ground_truth_law_id": "01/2010/tt-bng",
-        "ground_truth_article_id": "13",
-        "ground_truth_clauses": "Khoản 1 và Khoản 2 Điều 13",
-        "golden_answer": "1. Kết luận: Xe riêng của người đứng đầu cơ quan đại diện không cắm Quốc kỳ Việt Nam khi đi trong đội hình đoàn xe đón tiếp đoàn Việt Nam thăm quốc gia hay tổ chức quốc tế tiếp nhận khi xe ô tô của Trưởng đoàn Việt Nam có cắm Quốc kỳ Việt Nam.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 13] (Khoản 1 và Khoản 2 Điều 13 Thông tư 01/2010/TT-BNG).",
-    },
-    {
-        "id": "Q06",
-        "domain": "Ngoại giao - Treo ảnh lãnh đạo",
-        "question": "Trong hoạt động đối ngoại do cơ quan đại diện tổ chức có treo ảnh lãnh đạo hai nước thì vị trí và loại ảnh lãnh đạo Việt Nam được quy định như thế nào?",
-        "ground_truth_law_id": "01/2010/tt-bng",
-        "ground_truth_article_id": "15",
-        "ground_truth_clauses": "Khoản 1, Khoản 2 và Khoản 3 Điều 15",
-        "golden_answer": "1. Kết luận: Ảnh lãnh đạo hai quốc gia treo song song, cao ngang nhau; treo ảnh Chủ tịch Hồ Chí Minh nếu quốc gia tiếp nhận treo ảnh lãnh tụ dân tộc, treo ảnh Chủ tịch nước nếu quốc gia tiếp nhận treo ảnh nguyên thủ đương nhiệm; nếu do cơ quan đại diện tổ chức thì ảnh lãnh đạo Việt Nam treo bên phải theo hướng nhìn vào ảnh.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 15] (Khoản 1, Khoản 2, Khoản 3 Điều 15 Thông tư 01/2010/TT-BNG).",
-    },
-    {
-        "id": "Q07",
-        "domain": "Kinh doanh Casino - Vi phạm kiểm soát nội bộ",
-        "question": "Hành vi bố trí người quản lý, điều hành Điểm kinh doanh casino không đáp ứng đầy đủ điều kiện theo quy định pháp luật bị áp dụng hình thức xử phạt bổ sung nào?",
-        "ground_truth_law_id": "03/2017/nđ-cp",
-        "ground_truth_article_id": "54",
-        "ground_truth_clauses": "Khoản 3 và Khoản 4 Điều 54",
-        "golden_answer": "1. Kết luận: Bị áp dụng hình thức xử phạt bổ sung là tước quyền sử dụng Giấy chứng nhận đủ điều kiện kinh doanh casino từ 06 tháng đến 12 tháng.\n2. Căn cứ pháp lý: [Văn bản: 03/2017/nđ-cp, Điều 54] (Khoản 3 và Khoản 4 Điều 54 Nghị định 03/2017/NĐ-CP).",
-    },
-    {
-        "id": "Q08",
-        "domain": "Kinh doanh Casino - Vi phạm trả thưởng",
-        "question": "Hành vi cố tình kéo dài thời gian trả thưởng hoặc xác nhận tiền trúng thưởng casino không đúng đối tượng bị xử phạt bổ sung và khắc phục hậu quả như thế nào?",
-        "ground_truth_law_id": "03/2017/nđ-cp",
-        "ground_truth_article_id": "55",
-        "ground_truth_clauses": "Khoản 1, 2, 3 và Khoản 4 (Điểm a, Điểm b) Điều 55",
-        "golden_answer": "1. Kết luận: Bị tước quyền sử dụng Giấy chứng nhận đủ điều kiện kinh doanh casino từ 03 tháng đến 06 tháng; buộc thực hiện việc trả thưởng cho người chơi theo đúng thể lệ (Điểm a Khoản 4) và buộc thu hồi giấy xác nhận tiền trúng thưởng sai quy định (Điểm b Khoản 4).\n2. Căn cứ pháp lý: [Văn bản: 03/2017/nđ-cp, Điều 55] (Khoản 1, 2, 3 và Khoản 4 Điểm a, b Điều 55 Nghị định 03/2017/NĐ-CP).",
-    },
-    {
-        "id": "Q09",
-        "domain": "Xây dựng - Chi phí trong giá ca máy thi công",
-        "question": "Giá ca máy và thiết bị thi công xây dựng chưa bao gồm những khoản chi phí nào?",
-        "ground_truth_law_id": "06/2016/tt-bxd",
-        "ground_truth_article_id": "26",
-        "ground_truth_clauses": "Khoản 2 Điều 26",
-        "golden_answer": "1. Kết luận: Giá ca máy và thiết bị thi công xây dựng chưa gồm chi phí xây dựng nhà bao che cho máy, nền móng máy, hệ thống cấp điện, khí nén, hệ thống cấp thoát nước tại hiện trường, lắp đặt, tháo dỡ một số loại máy như trạm trộn bê tông xi măng, trạm trộn bê tông nhựa, cần trục di chuyển trên ray, cần trục tháp.\n2. Căn cứ pháp lý: [Văn bản: 06/2016/tt-bxd, Điều 26] (Khoản 2 Điều 26 Thông tư 06/2016/TT-BXD).",
-    },
-    {
-        "id": "Q10",
-        "domain": "Xây dựng - Phương pháp xác định giá ca máy",
-        "question": "Trình tự xác định giá ca máy và thiết bị thi công xây dựng được thực hiện theo các bước nào?",
-        "ground_truth_law_id": "06/2016/tt-bxd",
-        "ground_truth_article_id": "27",
-        "ground_truth_clauses": "Khoản 1 (Điểm a, b, c) và Khoản 2 Điều 27",
-        "golden_answer": "1. Kết luận: Thực hiện theo trình tự 3 bước: (a) lập danh mục máy và thiết bị thi công xây dựng; (b) xác định các định mức hao phí tính giá ca máy; (c) tính toán giá ca máy và thiết bị thi công xây dựng.\n2. Căn cứ pháp lý: [Văn bản: 06/2016/tt-bxd, Điều 27] (Khoản 1 Điểm a, b, c và Khoản 2 Điều 27 Thông tư 06/2016/TT-BXD).",
-    },
-    {
-        "id": "Q11",
-        "domain": "An toàn lao động - Vận chuyển đá bằng băng tải",
-        "question": "Khi vận chuyển đá bằng hệ thống băng tải thì cần đảm bảo những yêu cầu kỹ thuật an toàn nào?",
-        "ground_truth_law_id": "02/2012/tt-blđtbxh",
-        "ground_truth_article_id": "18",
-        "ground_truth_clauses": "Khoản 1 Điều 18",
-        "golden_answer": "1. Kết luận: Hệ thống băng tải phải có tín hiệu (chuông, đèn), các máy rót vật liệu vào băng phải có hệ thống ngắt tự động khi băng tải gặp sự cố, phải có bộ phận dừng băng khẩn cấp đặt dọc theo tuyến băng.\n2. Căn cứ pháp lý: [Văn bản: 02/2012/tt-blđtbxh, Điều 18] (Khoản 1 Điều 18 Thông tư 02/2012/TT-BLĐTBXH).",
-    },
-    {
-        "id": "Q12",
-        "domain": "Giao thông vận tải - Quản lý vé thu giá dịch vụ đường bộ",
-        "question": "Vé thu giá dịch vụ sử dụng đường bộ phát hành cho một trạm thu thì có giá trị sử dụng tại trạm thu khác không?",
-        "ground_truth_law_id": "35/2016/tt-bgtvt",
-        "ground_truth_article_id": "9",
-        "ground_truth_clauses": "Khoản 2 Điều 9",
-        "golden_answer": "1. Kết luận: Không. Vé thu giá dịch vụ sử dụng đường bộ phát hành cho trạm thu nào thì chỉ có giá trị sử dụng tại trạm thu đó.\n2. Căn cứ pháp lý: [Văn bản: 35/2016/tt-bgtvt, Điều 9] (Khoản 2 Điều 9 Thông tư 35/2016/TT-BGTVT).",
-    },
-    {
-        "id": "Q13",
-        "domain": "Khoa học & Công nghệ - Thử nghiệm xác định hàm lượng vàng",
-        "question": "Tổ chức đăng ký chỉ định thử nghiệm xác định hàm lượng vàng cần chuẩn bị quy trình và danh mục thiết bị như thế nào?",
-        "ground_truth_law_id": "22/2013/tt-bkhcn",
-        "ground_truth_article_id": "9",
-        "ground_truth_clauses": "Khoản 4 Điều 9",
-        "golden_answer": "1. Kết luận: Phải kèm theo quy trình thử nghiệm xác định hàm lượng vàng và danh mục máy móc, thiết bị và chất chuẩn phục vụ việc thử nghiệm xác định hàm lượng vàng theo mẫu tại Phụ lục II.\n2. Căn cứ pháp lý: [Văn bản: 22/2013/tt-bkhcn, Điều 9] (Khoản 4 Điều 9 Thông tư 22/2013/TT-BKHCN).",
-    },
-    {
-        "id": "Q14",
-        "domain": "Cứu trợ quốc tế - Tiếp nhận viện trợ quốc tế khẩn cấp",
-        "question": "Hồ sơ phê duyệt việc tiếp nhận viện trợ quốc tế khẩn cấp để cứu trợ cần có văn bản gì từ phía bên viện trợ?",
-        "ground_truth_law_id": "50/2020/nđ-cp",
-        "ground_truth_article_id": "8",
-        "ground_truth_clauses": "Điểm b Điều 8",
-        "golden_answer": "1. Kết luận: Cần có văn bản của bên viện trợ thông báo hoặc thỏa thuận viện trợ, danh mục các khoản viện trợ (có bản dịch tiếng Việt kèm theo).\n2. Căn cứ pháp lý: [Văn bản: 50/2020/nđ-cp, Điều 8] (Điểm b Điều 8 Nghị định 50/2020/NĐ-CP).",
-    },
-    {
-        "id": "Q15",
-        "domain": "Văn hóa cơ sở - Đạo đức nghề nghiệp viên chức",
-        "question": "Tiêu chuẩn chung về đạo đức nghề nghiệp đối với viên chức chuyên ngành văn hóa cơ sở được quy định như thế nào?",
-        "ground_truth_law_id": "06/2016/ttlt-bvhttdl-bnv",
-        "ground_truth_article_id": "3",
-        "ground_truth_clauses": "Khoản 1, Khoản 2, Khoản 3 và Khoản 4 Điều 3",
-        "golden_answer": "1. Kết luận: Phải có trách nhiệm cao với công việc được giao, tuân thủ pháp luật, có ý thức học tập nâng cao trình độ chuyên môn, trung thực, khách quan, khiêm tốn khi tiếp xúc nhân dân, thực hành tiết kiệm và có ý thức phối hợp, giúp đỡ đồng nghiệp.\n2. Căn cứ pháp lý: [Văn bản: 06/2016/ttlt-bvhttdl-bnv, Điều 3] (Khoản 1, 2, 3, 4 Điều 3 Thông tư liên tịch 06/2016/TTLT-BVHTTDL-BNV).",
-    },
-]
-
-
-# ==============================================================================
-# 2. MODULE ĐO CHẤT LƯỢNG CÂU TRẢ LỜI (FAITHFULNESS, CORRECTNESS, ROUGE-L, CITE)
+# 1. MODULE ĐO CHẤT LƯỢNG CÂU TRẢ LỜI (FAITHFULNESS, CORRECTNESS, ROUGE-L, CITE)
 # ==============================================================================
 def _normalize_tokens(text: str) -> List[str]:
     clean = re.sub(r"[^\w\s\d/.-]", " ", (text or "").lower())
@@ -237,6 +90,7 @@ def evaluate_rag_answer_quality(
     gt_article_id: str,
     embedder=None,
     embed_lock: Optional[threading.Lock] = None,
+    relevant_articles: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     if not answer or "[ERROR:" in answer:
         return {
@@ -250,20 +104,28 @@ def evaluate_rag_answer_quality(
             "quality_score_pct": 0.0,
         }
 
-    gt_law_norm = gt_law_id.strip().lower()
-    gt_art_norm = str(gt_article_id).strip().lower()
+    # Tổng hợp danh sách tất cả cặp (law_id, article_id) chuẩn
+    gt_pairs = []
+    if gt_law_id and gt_article_id:
+        gt_pairs.append((gt_law_id.strip().lower(), str(gt_article_id).strip().lower()))
+    for a in (relevant_articles or []):
+        pair = (str(a.get("law_id", "")).strip().lower(), str(a.get("article_id", "")).strip().lower())
+        if pair not in gt_pairs and pair[0] and pair[1]:
+            gt_pairs.append(pair)
 
     retrieval_hit = any(
-        c.get("law_id", "").strip().lower() == gt_law_norm
-        and str(c.get("article_id", "")).strip().lower() == gt_art_norm
+        any(
+            c.get("law_id", "").strip().lower() == gl
+            and str(c.get("article_id", "")).strip().lower() == ga
+            for gl, ga in gt_pairs
+        )
         for c in citations
     )
 
     ans_lower = answer.lower()
-    cited_law = gt_law_norm in ans_lower
-    cited_article = f"điều {gt_art_norm}" in ans_lower
-    exact_cite = cited_law and cited_article
-    cite_score = 1.0 if exact_cite else (0.5 if (cited_law or cited_article) else 0.0)
+    exact_cite = any(gl in ans_lower and f"điều {ga}" in ans_lower for gl, ga in gt_pairs)
+    partial_cite = any(gl in ans_lower or f"điều {ga}" in ans_lower for gl, ga in gt_pairs)
+    cite_score = 1.0 if exact_cite else (0.5 if partial_cite else 0.0)
 
     faithfulness = compute_faithfulness_score(answer, retrieved_context)
     token_f1 = compute_token_f1(answer, golden_answer)
@@ -304,131 +166,17 @@ def evaluate_rag_answer_quality(
 
 
 # ==============================================================================
-# 3. MỞ KHÓA LUỒNG GENERATE() ĐỂ NHẬN ĐỒNG THỜI N REQUESTS TỪ MULTIPROCESSING
+# 3. KIỂM TRA MODEL ĐÃ GẮN VÀO ENGINE TRƯỚC KHI ĐO
 # ==============================================================================
-def _patch_unlocked_generate(pipeline):
-    # Tự động lấy biến `model` và `tokenizer` đã nạp sẵn trong Notebook (__main__)
-    # nếu người dùng chưa gán thủ công vào `pipeline.generation_engine`
-    import __main__
-    if getattr(pipeline.generation_engine, "model", None) is None and hasattr(__main__, "model"):
-        pipeline.generation_engine.model = getattr(__main__, "model")
-    if getattr(pipeline.generation_engine, "tokenizer", None) is None and hasattr(__main__, "tokenizer"):
-        tok = getattr(__main__, "tokenizer")
-        if getattr(tok, "pad_token", None) is None:
-            tok.pad_token = tok.eos_token
-        pipeline.generation_engine.tokenizer = tok
-
-    def unlocked_generate(self, prompt: str, system_prompt=None, max_new_tokens=None) -> GenerationResult:
-        sys_prompt = system_prompt or LEGAL_SYSTEM_PROMPT
-        target_max_tokens = max_new_tokens or self.config.max_new_tokens
-        t_start = time.perf_counter()
-
-        if self.model is None or self.tokenizer is None:
-            return self._fallback_generate(prompt, t_start)
-
-        vram_before = get_gpu_memory_mb(self.device)
-        try:
-            formatted_chat = self._build_chat_inputs(prompt, sys_prompt)
-            input_device = getattr(self.model, "device", "cuda:0")
-            inputs = self.tokenizer(
-                formatted_chat, return_tensors="pt", truncation=True, max_length=4096
-            ).to(input_device)
-            prompt_tokens = int(inputs["input_ids"].shape[-1])
-
-            streamer = TextIteratorStreamer(
-                self.tokenizer, skip_prompt=True, skip_special_tokens=True, timeout=180.0
-            )
-            gen_kwargs = dict(
-                **inputs,
-                streamer=streamer,
-                max_new_tokens=target_max_tokens,
-                do_sample=self.config.do_sample,
-                use_cache=self.config.use_cache,
-                pad_token_id=self.tokenizer.pad_token_id,
-            )
-
-            error_holder = []
-
-            def _run_generate():
-                try:
-                    with torch.no_grad():
-                        self.model.generate(**gen_kwargs)
-                except BaseException as ex:
-                    error_holder.append(ex)
-                finally:
-                    try:
-                        streamer.end()
-                    except Exception:
-                        pass
-
-            gen_thread = threading.Thread(target=_run_generate, daemon=True)
-            t_gen_start = time.perf_counter()
-            gen_thread.start()
-
-            ttft_ms = 0.0
-            first_token_received = False
-            generated_chunks = []
-            peak_vram = vram_before
-
-            for text_chunk in streamer:
-                if not first_token_received and text_chunk:
-                    ttft_ms = (time.perf_counter() - t_gen_start) * 1000.0
-                    first_token_received = True
-                generated_chunks.append(text_chunk)
-                curr_vram = get_gpu_memory_mb(self.device)
-                if curr_vram > peak_vram:
-                    peak_vram = curr_vram
-
-            gen_thread.join()
-            t_gen_end = time.perf_counter()
-
-            if error_holder:
-                raise error_holder[0]
-
-            answer_text = "".join(generated_chunks).strip()
-            total_gen_ms = (t_gen_end - t_gen_start) * 1000.0
-            if not first_token_received:
-                ttft_ms = total_gen_ms
-            decode_ms = max(0.0, total_gen_ms - ttft_ms)
-
-            completion_ids = self.tokenizer.encode(answer_text, add_special_tokens=False)
-            completion_tokens = max(1, len(completion_ids)) if answer_text else 0
-            tps = round(completion_tokens / (total_gen_ms / 1000.0), 2) if total_gen_ms > 0 else 0.0
-            vram_after = get_gpu_memory_mb(self.device)
-            peak_vram = get_peak_gpu_memory_mb(self.device, max(peak_vram, vram_after))
-
-            return GenerationResult(
-                answer=answer_text,
-                ttft_ms=round(ttft_ms, 2),
-                decode_time_ms=round(decode_ms, 2),
-                total_generation_ms=round(total_gen_ms, 2),
-                tokens_per_sec=tps,
-                prompt_tokens=prompt_tokens,
-                completion_tokens=completion_tokens,
-                vram_allocated_mb=vram_after,
-                peak_vram_mb=peak_vram,
-                oom_occurred=False,
-                engine_type="hf_baseline",
-                model_name=self.config.model_name,
-            )
-        except RuntimeError as e:
-            if "out of memory" in str(e).lower():
-                empty_gpu_cache(self.device)
-                elapsed_ms = (time.perf_counter() - t_start) * 1000.0
-                return GenerationResult(
-                    answer="[ERROR: CUDA Out of Memory (OOM)]",
-                    total_generation_ms=round(elapsed_ms, 2),
-                    vram_allocated_mb=get_gpu_memory_mb(self.device),
-                    peak_vram_mb=get_peak_gpu_memory_mb(self.device, vram_before),
-                    oom_occurred=True,
-                    engine_type="hf_baseline",
-                    model_name=self.config.model_name,
-                )
-            raise
-
-    pipeline.generation_engine.generate = types.MethodType(unlocked_generate, pipeline.generation_engine)
-    if hasattr(pipeline.retrieval_pipeline.retriever.client, "_client"):
-        pipeline.retrieval_pipeline.retriever.client._client.force_disable_check_same_thread = True
+def _require_loaded_model(engine: Any) -> None:
+    """Dừng trước khi đo nếu engine chưa có model/tokenizer (không bao giờ lặng lẽ chuyển sang giả lập)."""
+    if engine.config.model_name == "mock":
+        return
+    if getattr(engine, "model", None) is None or getattr(engine, "tokenizer", None) is None:
+        raise RuntimeError(
+            "Engine chưa có model/tokenizer. Chạy cell nạp model và gán "
+            "`pipeline.generation_engine.model`, `pipeline.generation_engine.tokenizer` trước."
+        )
 
 
 # ==============================================================================
@@ -471,13 +219,14 @@ def _start_inprocess_rag_server(pipeline, prepared_map: Dict[str, Dict[str, Any]
 
             qual = evaluate_rag_answer_quality(
                 answer=gen_res.answer,
-                golden_answer=item["golden_answer"],
+                golden_answer=item.get("golden_answer", ""),
                 retrieved_context=prompt_str,
                 citations=citations,
-                gt_law_id=item["ground_truth_law_id"],
-                gt_article_id=item["ground_truth_article_id"],
+                gt_law_id=item.get("ground_truth_law_id", ""),
+                gt_article_id=item.get("ground_truth_article_id", ""),
                 embedder=embedder,
                 embed_lock=embed_lock,
+                relevant_articles=item.get("relevant_articles"),
             )
 
             payload = {
@@ -495,11 +244,14 @@ def _start_inprocess_rag_server(pipeline, prepared_map: Dict[str, Dict[str, Any]
                 **qual,
             }
             data_bytes = json.dumps(payload).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(data_bytes)))
-            self.end_headers()
-            self.wfile.write(data_bytes)
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data_bytes)))
+                self.end_headers()
+                self.wfile.write(data_bytes)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.bind(("127.0.0.1", 0))
@@ -533,7 +285,7 @@ def _mp_client_worker(
     )
     t0 = time.perf_counter()
     try:
-        with urllib.request.urlopen(req, timeout=300) as resp:
+        with urllib.request.urlopen(req, timeout=600) as resp:
             res_dict = json.loads(resp.read().decode("utf-8"))
             res_dict["req_idx"] = req_idx
             result_queue.put(res_dict)
@@ -569,233 +321,345 @@ def run_full_benchmark(
     pipeline=None,
     golden_path: Optional[str] = None,
     output_dir: str = str(DEFAULT_OUTPUT_DIR),
-    num_single: int = 5,
+    num_single: Optional[Any] = None,  # Mặc định None hoặc 'all': Chạy HẾT toàn bộ câu hỏi (500 câu)
+    num_queries: Optional[Any] = None, # Alias linh hoạt cho num_single
     concurrency_levels: Optional[List[int]] = None,
     step_until_oom: bool = True,
     max_concurrency_cap: int = 30,
+    run_stress_test: bool = True,
+    stress_all_queries: bool = True,   # True = Chạy hết TOÀN BỘ 500 câu ở Giai đoạn 2 theo từng đợt concurrency
+    checkpoint_interval: int = 10,
+    resume_checkpoint: bool = True,
 ) -> Dict[str, Any]:
     """
     Chạy trực tiếp trên `pipeline` (Qdrant + Qwen-7B) ĐÃ NẠP SẴN trong hệ thống:
-    - Bước 1: Chạy từng request đơn lẻ (Concurrency = 1) đo Latency, TTFT, Tok/s, VRAM, Chất lượng trả lời.
+    - Bước 1: Chạy từng request đơn lẻ (Concurrency = 1) đo Latency, TTFT, Tok/s, VRAM, Chất lượng trả lời
+              trên TOÀN BỘ 500 câu hỏi (có lưu checkpoint tự động để tránh mất dữ liệu).
     - Bước 2: Dùng `multiprocessing.Process` + `multiprocessing.Barrier` bắn đồng thời 5, 10, 15... requests
-      cùng lúc cho đến khi kích hoạt lỗi CUDA Out of Memory (OOM).
+              cùng lúc cho đến khi kích hoạt ngưỡng tràn VRAM (CUDA Out of Memory).
     """
     import __main__
     if pipeline is None:
         pipeline = getattr(__main__, "pipeline", None) or getattr(__main__, "pipe", None)
     if pipeline is None:
-        raise ValueError(
-            "Không tìm thấy biến `pipeline` đã nạp sẵn! Hãy truyền `run_full_benchmark(pipeline)` "
-            "hoặc đảm bảo đã khởi tạo biến `pipeline` ở cell trước."
+        try:
+            print("⏳ Không tìm thấy biến `pipeline` trong môi trường hiện tại. Đang tự động khởi tạo ParetoRAGPipeline...")
+            from src.pipeline.rag_pipeline import ParetoRAGPipeline
+            pipeline = ParetoRAGPipeline()
+            print("✅ Đã khởi tạo ParetoRAGPipeline thành công!")
+        except Exception as e:
+            raise ValueError(
+                "Không tìm thấy biến `pipeline` đã nạp sẵn và không thể tự khởi tạo: "
+                f"{e}. Hãy truyền `run_full_benchmark(pipeline)` "
+                "hoặc đảm bảo đã khởi tạo biến `pipeline` ở cell trước."
+            )
+
+    _require_loaded_model(pipeline.generation_engine)
+    client = pipeline.retrieval_pipeline.retriever.client
+    if hasattr(client, "_client"):
+        client._client.force_disable_check_same_thread = True  # server nội bộ gọi Qdrant từ nhiều luồng
+
+    # 1. Tìm và nạp bộ dữ liệu benchmark
+    candidates = [
+        golden_path,
+        DEFAULT_GOLDEN_PATH,
+        SCRIPT_DIR / "golden_qa_benchmark.json"
+    ]
+    target_file = next((Path(p) for p in candidates if p and Path(p).exists()), None)
+    if target_file is None:
+        raise FileNotFoundError(
+            f"❌ Không tìm thấy file Golden QA dataset! Vui lòng chỉ định --golden-path "
+            f"hoặc đặt file tại {DEFAULT_GOLDEN_PATH}"
         )
-
-    _patch_unlocked_generate(pipeline)
-
-    if golden_path and Path(golden_path).exists():
-        with open(golden_path, "r", encoding="utf-8") as f:
-            golden_items = json.load(f)
-    else:
-        golden_items = BUILTIN_GOLDEN_QA
-
-    if hasattr(pipeline, "_prepared_golden_map") and pipeline._prepared_golden_map:
-        prepared_map = pipeline._prepared_golden_map
-        print("✅ Sử dụng lại ngữ cảnh Qdrant đã cache sẵn trong RAM cho 15 câu Golden QA!")
-    else:
-        print("⏳ Đang truy xuất ngữ cảnh từ Qdrant đã nạp sẵn cho 15 câu Golden QA...")
-        prepared_map = {}
-        for item in golden_items:
-            ret_res = pipeline.retrieval_pipeline.search(item["question"], top_k=3)
-            p_str = pipeline.prompt_builder.build_prompt(item["question"], ret_res.articles)
-            cites = [{"law_id": a.law_id, "article_id": a.article_id} for a in ret_res.articles]
-            prepared_map[item["id"]] = {
-                **item,
-                "prompt_str": p_str,
-                "citations": cites,
-                "retrieval_ms": ret_res.latency_ms,
-            }
-        pipeline._prepared_golden_map = prepared_map
-
-    server, endpoint_url = _start_inprocess_rag_server(pipeline, prepared_map)
-    print(f"✅ Đã gắn kết nối vào Pipeline/Model sẵn có tại endpoint nội bộ: {endpoint_url}")
+    with open(target_file, "r", encoding="utf-8") as f:
+        golden_items = json.load(f)
+    print(f"📖 Đã nạp thành công {len(golden_items)} câu hỏi từ {target_file}")
 
     all_summaries = []
     detailed_waves = {}
 
-    try:
-        # ----------------------------------------------------------------------
-        # GIAI ĐOẠN 1: CHẠY ĐƠN LẺ TỪNG REQUEST (CONCURRENCY = 1)
-        # ----------------------------------------------------------------------
-        subset = golden_items[:num_single]
-        print("\n" + "=" * 110)
-        print(f"🟢 GIAI ĐOẠN 1: CHẠY TỪNG REQUEST ĐƠN LẺ (Concurrency = 1 | Số câu: {len(subset)})")
-        print("=" * 110)
+    out_path = Path(output_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+    checkpoint_file = out_path / "baseline_single_checkpoint.json"
 
-        single_records = []
-        embedder = pipeline.retrieval_pipeline.retriever.embedder
-        for item in subset:
-            qid = item["id"]
-            p_item = prepared_map[qid]
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
+    # ----------------------------------------------------------------------
+    # GIAI ĐOẠN 1: CHẠY ĐƠN LẺ TỪNG REQUEST (CONCURRENCY = 1) - ON-THE-FLY STREAMING
+    # ----------------------------------------------------------------------
+    limit = num_queries if num_queries is not None else num_single
+    if limit in (None, "all", "ALL", -1):
+        subset = golden_items
+        limit_msg = f"Toàn bộ {len(subset)} câu"
+    else:
+        subset = golden_items[:int(limit)]
+        limit_msg = f"{len(subset)}/{len(golden_items)} câu (Giới hạn bởi tham số num_single={limit})"
 
-            gen_res = pipeline.generation_engine.generate(p_item["prompt_str"])
-            total_lat_s = round((p_item["retrieval_ms"] + gen_res.total_generation_ms) / 1000.0, 2)
-            qual = evaluate_rag_answer_quality(
-                answer=gen_res.answer,
-                golden_answer=p_item["golden_answer"],
-                retrieved_context=p_item["prompt_str"],
-                citations=p_item["citations"],
-                gt_law_id=p_item["ground_truth_law_id"],
-                gt_article_id=p_item["ground_truth_article_id"],
-                embedder=embedder,
-            )
-            rec = {
-                "id": qid,
-                "question": p_item["question"],
-                "golden_answer": p_item["golden_answer"],
-                "model_answer": gen_res.answer,
-                "latency_s": total_lat_s,
-                "retrieval_ms": p_item["retrieval_ms"],
-                "ttft_ms": gen_res.ttft_ms,
-                "decode_ms": gen_res.decode_time_ms,
-                "tokens_per_sec": gen_res.tokens_per_sec,
-                "prompt_tokens": gen_res.prompt_tokens,
-                "completion_tokens": gen_res.completion_tokens,
-                "vram_peak_mb": gen_res.peak_vram_mb,
-                "oom": gen_res.oom_occurred,
-                **qual,
-            }
-            single_records.append(rec)
-            print(
-                f"[{qid}] {'❌ OOM' if rec['oom'] else '✅ OK'} | "
-                f"Lat: {rec['latency_s']:5.2f}s | TTFT: {rec['ttft_ms']:5.0f}ms | "
-                f"Speed: {rec['tokens_per_sec']:4.1f} tok/s | VRAM: {rec['vram_peak_mb']/1024:5.2f}GB | "
-                f"Faithful: {qual['faithfulness']*100:4.1f}% | Correctness: {qual['answer_correctness']*100:4.1f}% | "
-                f"Quality: {qual['quality_score_pct']:5.1f}%"
-            )
+    print("\n" + "=" * 110)
+    print(f"🟢 GIAI ĐOẠN 1: CHẠY TỪNG REQUEST ĐƠN LẺ (Concurrency = 1 | Số câu: {limit_msg})")
+    print("⚡ Chế độ On-the-fly: Nạp tới đâu -> Truy xuất Qdrant -> LLM trả lời & Lưu checkpoint tới đó!")
+    print("=" * 110)
 
-        ok_s = [r for r in single_records if not r["oom"]]
-        s1_summary = {
-            "concurrency": 1,
-            "total_requests": len(single_records),
-            "success_count": len(ok_s),
-            "oom_count": len(single_records) - len(ok_s),
-            "oom_rate_pct": round(100.0 * (len(single_records) - len(ok_s)) / max(1, len(single_records)), 1),
-            "mean_latency_s": round(statistics.mean([r["latency_s"] for r in ok_s]), 2) if ok_s else 0.0,
-            "p95_latency_s": round(max([r["latency_s"] for r in ok_s]), 2) if ok_s else 0.0,
-            "mean_ttft_ms": round(statistics.mean([r["ttft_ms"] for r in ok_s]), 1) if ok_s else 0.0,
-            "mean_tokens_per_sec": round(statistics.mean([r["tokens_per_sec"] for r in ok_s]), 2) if ok_s else 0.0,
-            "system_throughput_tps": round(
-                sum(r["completion_tokens"] for r in ok_s) / max(0.01, sum(r["latency_s"] for r in ok_s)), 2
-            ) if ok_s else 0.0,
-            "peak_vram_gb": round(max([r["vram_peak_mb"] for r in single_records], default=0.0) / 1024.0, 2),
-            "faithfulness_pct": round(100.0 * statistics.mean([r["faithfulness"] for r in ok_s]), 1) if ok_s else 0.0,
-            "answer_correctness_pct": round(
-                100.0 * statistics.mean([r["answer_correctness"] for r in ok_s]), 1
-            ) if ok_s else 0.0,
-            "citation_accuracy_pct": round(
-                100.0 * sum(1 for r in single_records if r["exact_citation_match"]) / max(1, len(single_records)), 1
-            ),
-            "quality_score_pct": round(statistics.mean([r["quality_score_pct"] for r in ok_s]), 1) if ok_s else 0.0,
+    single_records = []
+    completed_qids = set()
+    if resume_checkpoint and checkpoint_file.exists():
+        try:
+            with open(checkpoint_file, "r", encoding="utf-8") as cf:
+                single_records = json.load(cf)
+                completed_qids = {r["id"] for r in single_records}
+                print(f"🔄 Đã tìm thấy checkpoint! Đã nạp {len(single_records)}/{len(subset)} câu đã hoàn thành trước đó.")
+        except Exception as e:
+            print(f"⚠️ Không thể đọc file checkpoint: {e}")
+
+    embedder = pipeline.retrieval_pipeline.retriever.embedder
+    for idx_s, item in enumerate(subset, 1):
+        qid = item["id"]
+        if qid in completed_qids:
+            print(f"[{idx_s:03d}/{len(subset):03d} - {qid}] ⏩ Đã hoàn thành từ checkpoint, bỏ qua.")
+            continue
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+        # 1. Truy xuất Qdrant trực tiếp cho câu hỏi hiện tại (On-the-fly)
+        ret_res = pipeline.retrieval_pipeline.search(item["question"], top_k=3)
+        prompt_str = pipeline.prompt_builder.build_prompt(item["question"], ret_res.articles)
+        citations = [{"law_id": a.law_id, "article_id": a.article_id} for a in ret_res.articles]
+        ret_ms = ret_res.latency_ms
+
+        # 2. Đưa ngay vào LLM để sinh câu trả lời
+        gen_res = pipeline.generation_engine.generate(prompt_str)
+        total_lat_s = round((ret_ms + gen_res.total_generation_ms) / 1000.0, 2)
+
+        # 3. Đánh giá chất lượng câu trả lời
+        qual = evaluate_rag_answer_quality(
+            answer=gen_res.answer,
+            golden_answer=item.get("golden_answer", ""),
+            retrieved_context=prompt_str,
+            citations=citations,
+            gt_law_id=item.get("ground_truth_law_id", ""),
+            gt_article_id=item.get("ground_truth_article_id", ""),
+            embedder=embedder,
+            relevant_articles=item.get("relevant_articles"),
+        )
+        rec = {
+            "id": qid,
+            "question": item["question"],
+            "golden_answer": item.get("golden_answer", ""),
+            "model_answer": gen_res.answer,
+            "latency_s": total_lat_s,
+            "retrieval_ms": ret_ms,
+            "ttft_ms": gen_res.ttft_ms,
+            "decode_ms": gen_res.decode_time_ms,
+            "tokens_per_sec": gen_res.tokens_per_sec,
+            "prompt_tokens": gen_res.prompt_tokens,
+            "completion_tokens": gen_res.completion_tokens,
+            "vram_peak_mb": gen_res.peak_vram_mb,
+            "oom": gen_res.oom_occurred,
+            **qual,
         }
-        all_summaries.append(s1_summary)
-        detailed_waves["concurrency_1"] = {"summary": s1_summary, "records": single_records}
+        single_records.append(rec)
+        completed_qids.add(qid)
+        print(
+            f"[{idx_s:03d}/{len(subset):03d} - {qid}] {'❌ OOM' if rec['oom'] else '✅ OK'} | "
+            f"Lat: {rec['latency_s']:5.2f}s (Qdrant: {rec['retrieval_ms']:4.0f}ms) | "
+            f"TTFT: {rec['ttft_ms']:5.0f}ms | Speed: {rec['tokens_per_sec']:4.1f} tok/s | "
+            f"VRAM: {rec['vram_peak_mb']/1024:5.2f}GB | Quality: {qual['quality_score_pct']:5.1f}%"
+        )
 
-        # ----------------------------------------------------------------------
-        # GIAI ĐOẠN 2: MULTIPROCESSING BẮN ĐỒNG THỜI 5 -> 10 -> 15... ĐẾN KHI OOM
-        # ----------------------------------------------------------------------
-        levels = list(concurrency_levels or [5, 10, 15])
-        ctx = mp.get_context("fork" if "fork" in mp.get_all_start_methods() else "spawn")
+        # Ghi checkpoint định kỳ để không bao giờ bị mất kết quả nếu bị ngắt kết nối
+        if len(single_records) % checkpoint_interval == 0 or idx_s == len(subset):
+            try:
+                with open(checkpoint_file, "w", encoding="utf-8") as cf:
+                    json.dump(single_records, cf, ensure_ascii=False, indent=2)
+            except Exception:
+                pass
 
-        idx = 0
-        while idx < len(levels):
-            c_level = levels[idx]
-            print("\n" + "=" * 110)
-            print(f"🔥 GIAI ĐOẠN 2 (MULTIPROCESSING): BẮN ĐỒNG THỜI {c_level} PROCESSES CÙNG LÚC (Concurrency = {c_level})")
-            print("=" * 110)
+    ok_s = [r for r in single_records if not r["oom"]]
+    s1_summary = {
+        "concurrency": 1,
+        "total_requests": len(single_records),
+        "success_count": len(ok_s),
+        "oom_count": len(single_records) - len(ok_s),
+        "oom_rate_pct": round(100.0 * (len(single_records) - len(ok_s)) / max(1, len(single_records)), 1),
+        "mean_latency_s": round(statistics.mean([r["latency_s"] for r in ok_s]), 2) if ok_s else 0.0,
+        "p95_latency_s": round(max([r["latency_s"] for r in ok_s]), 2) if ok_s else 0.0,
+        "mean_ttft_ms": round(statistics.mean([r["ttft_ms"] for r in ok_s]), 1) if ok_s else 0.0,
+        "mean_tokens_per_sec": round(statistics.mean([r["tokens_per_sec"] for r in ok_s]), 2) if ok_s else 0.0,
+        "system_throughput_tps": round(
+            sum(r["completion_tokens"] for r in ok_s) / max(0.01, sum(r["latency_s"] for r in ok_s)), 2
+        ) if ok_s else 0.0,
+        "peak_vram_gb": round(max([r["vram_peak_mb"] for r in single_records], default=0.0) / 1024.0, 2),
+        "faithfulness_pct": round(100.0 * statistics.mean([r["faithfulness"] for r in ok_s]), 1) if ok_s else 0.0,
+        "answer_correctness_pct": round(
+            100.0 * statistics.mean([r["answer_correctness"] for r in ok_s]), 1
+        ) if ok_s else 0.0,
+        "citation_accuracy_pct": round(
+            100.0 * sum(1 for r in single_records if r["exact_citation_match"]) / max(1, len(single_records)), 1
+        ),
+        "quality_score_pct": round(statistics.mean([r["quality_score_pct"] for r in ok_s]), 1) if ok_s else 0.0,
+    }
+    all_summaries.append(s1_summary)
+    detailed_waves["concurrency_1"] = {"summary": s1_summary, "records": single_records}
 
-            gc.collect()
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-                for g in range(torch.cuda.device_count()):
-                    torch.cuda.reset_peak_memory_stats(g)
+    # ----------------------------------------------------------------------
+    # GIAI ĐOẠN 2: MULTIPROCESSING BẮN ĐỒNG THỜI 5 -> 10 -> 15... ĐẾN KHI OOM
+    # ----------------------------------------------------------------------
+    if run_stress_test:
+        stress_map = {item["id"]: item for item in golden_items}
+        server, endpoint_url = _start_inprocess_rag_server(pipeline, stress_map)
+        print(f"✅ Đã khởi chạy server nội bộ cho Stress Test tại: {endpoint_url}")
 
-            barrier = ctx.Barrier(c_level)
-            result_queue = ctx.Queue()
+        try:
+            levels = list(concurrency_levels or [5, 10, 15])
+            ctx = mp.get_context("fork" if "fork" in mp.get_all_start_methods() else "spawn")
 
-            processes = []
-            for i in range(c_level):
-                qid = golden_items[i % len(golden_items)]["id"]
-                p = ctx.Process(
-                    target=_mp_client_worker,
-                    args=(i + 1, qid, endpoint_url, barrier, result_queue),
-                )
-                processes.append(p)
+            idx = 0
+            while idx < len(levels):
+                c_level = levels[idx]
+                target_items = golden_items if stress_all_queries else golden_items[:c_level]
+                total_batches = math.ceil(len(target_items) / c_level)
 
-            t_wave_start = time.perf_counter()
-            for p in processes:
-                p.start()
-
-            wave_records = []
-            for _ in range(c_level):
-                rec = result_queue.get(timeout=360)
-                wave_records.append(rec)
-                status = "❌ OOM" if rec["oom"] else "✅ OK "
+                print("\n" + "=" * 110)
                 print(
-                    f"  {status} [Process #{rec['req_idx']:02d}/{c_level:02d} - {rec['id']}] "
-                    f"Lat: {rec['latency_s']:5.2f}s | TTFT: {rec['ttft_ms']:6.0f}ms | "
-                    f"Speed: {rec['tokens_per_sec']:4.1f} tok/s | VRAM: {rec['vram_peak_mb']/1024:5.2f}GB | "
-                    f"Quality: {rec['quality_score_pct']:5.1f}%"
+                    f"🚀 GIAI ĐOẠN 2: BẮN ĐỒNG THỜI {c_level} PROCESSES CÙNG LÚC "
+                    f"(Tổng số câu: {len(target_items)} | Số waves: {total_batches})"
                 )
+                print("=" * 110)
 
-            for p in processes:
-                p.join(timeout=10)
+                wave_records = []
+                oom_encountered = False
 
-            wall_clock_s = max(0.01, time.perf_counter() - t_wave_start)
-            wave_records.sort(key=lambda x: x["req_idx"])
+                for b_idx in range(total_batches):
+                    batch_slice = target_items[b_idx * c_level : (b_idx + 1) * c_level]
+                    current_batch_size = len(batch_slice)
 
-            ok_w = [r for r in wave_records if not r["oom"]]
-            oom_cnt = sum(1 for r in wave_records if r["oom"])
-            lats = sorted([r["latency_s"] for r in ok_w])
-            p95_l = round(lats[min(len(lats) - 1, int(len(lats) * 0.95))], 2) if lats else 0.0
+                    gc.collect()
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                        for g in range(torch.cuda.device_count()):
+                            try:
+                                torch.cuda.reset_peak_memory_stats(g)
+                            except Exception:
+                                pass
 
-            wave_summary = {
-                "concurrency": c_level,
-                "total_requests": c_level,
-                "success_count": len(ok_w),
-                "oom_count": oom_cnt,
-                "oom_rate_pct": round(100.0 * oom_cnt / c_level, 1),
-                "mean_latency_s": round(statistics.mean(lats), 2) if lats else 0.0,
-                "p95_latency_s": p95_l,
-                "mean_ttft_ms": round(statistics.mean([r["ttft_ms"] for r in ok_w]), 1) if ok_w else 0.0,
-                "mean_tokens_per_sec": round(statistics.mean([r["tokens_per_sec"] for r in ok_w]), 2) if ok_w else 0.0,
-                "system_throughput_tps": round(sum(r["completion_tokens"] for r in ok_w) / wall_clock_s, 2),
-                "peak_vram_gb": round(max([r["vram_peak_mb"] for r in wave_records], default=0.0) / 1024.0, 2),
-                "faithfulness_pct": round(100.0 * statistics.mean([r["faithfulness"] for r in ok_w]), 1) if ok_w else 0.0,
-                "answer_correctness_pct": round(
-                    100.0 * statistics.mean([r["answer_correctness"] for r in ok_w]), 1
-                ) if ok_w else 0.0,
-                "citation_accuracy_pct": round(
-                    100.0 * sum(1 for r in wave_records if r["exact_citation_match"]) / c_level, 1
-                ),
-                "quality_score_pct": round(
-                    statistics.mean([r["quality_score_pct"] for r in ok_w]), 1
-                ) if ok_w else 0.0,
-            }
-            all_summaries.append(wave_summary)
-            detailed_waves[f"concurrency_{c_level}"] = {"summary": wave_summary, "records": wave_records}
+                    barrier = ctx.Barrier(current_batch_size)
+                    result_queue = ctx.Queue()
 
-            if oom_cnt > 0:
-                print(f"\n🛑 ĐÃ KÍCH HOẠT NGƯỠNG TRÀN VRAM (CUDA OOM = {oom_cnt}/{c_level}) TẠI CONCURRENCY = {c_level}! Dừng tăng tải.")
-                break
+                    processes = []
+                    for i, it in enumerate(batch_slice):
+                        global_req_idx = b_idx * c_level + i + 1
+                        p = ctx.Process(
+                            target=_mp_client_worker,
+                            args=(global_req_idx, it["id"], endpoint_url, barrier, result_queue),
+                        )
+                        processes.append(p)
 
-            if idx == len(levels) - 1 and step_until_oom and c_level + 5 <= max_concurrency_cap:
-                levels.append(c_level + 5)
-            idx += 1
+                    t_wave_start = time.perf_counter()
+                    for p in processes:
+                        p.start()
 
-    finally:
-        server.shutdown()
-        server.server_close()
+                    batch_records = []
+                    for proc_done_idx in range(current_batch_size):
+                        rec = result_queue.get(timeout=600)
+                        batch_records.append(rec)
+                        p_status = "❌ OOM" if rec["oom"] else "✅ OK "
+                        print(
+                            f"      {p_status} [Process #{rec['req_idx']:03d} - {rec['id']} ({proc_done_idx+1}/{current_batch_size})] "
+                            f"Lat: {rec['latency_s']:5.2f}s | TTFT: {rec['ttft_ms']:6.0f}ms | "
+                            f"Speed: {rec['tokens_per_sec']:4.1f} tok/s | Quality: {rec['quality_score_pct']:5.1f}%",
+                            flush=True,
+                        )
+
+                    for p in processes:
+                        p.join(timeout=10)
+
+                    batch_records.sort(key=lambda x: x["req_idx"])
+                    wave_records.extend(batch_records)
+
+                    oom_in_batch = sum(1 for r in batch_records if r["oom"])
+                    ok_in_batch = [r for r in batch_records if not r["oom"]]
+                    mean_lat_batch = round(statistics.mean([r["latency_s"] for r in ok_in_batch]), 2) if ok_in_batch else 0.0
+                    peak_vram_batch = round(max([r["vram_peak_mb"] for r in batch_records], default=0.0) / 1024.0, 2)
+
+                    status = "❌ OOM" if oom_in_batch > 0 else "✅ OK "
+                    start_q = b_idx * c_level + 1
+                    end_q = min((b_idx + 1) * c_level, len(target_items))
+                    print(
+                        f"  📊 Tổng kết [Wave {b_idx+1:03d}/{total_batches:03d} | Câu #{start_q:03d}-#{end_q:03d}] "
+                        f"Lat TB: {mean_lat_batch:5.2f}s | VRAM: {peak_vram_batch:5.2f}GB | "
+                        f"Thành công: {len(ok_in_batch)}/{current_batch_size}",
+                        flush=True,
+                    )
+
+                    # 💾 LƯU NGAY LẬP TỨC VÀO ĐĨA SAU MỖI WAVE ĐỂ CHỐNG MẤT DỮ LIỆU KHI KERNEL DIED
+                    try:
+                        temp_wave_key = f"concurrency_{c_level}_wave_{b_idx+1}"
+                        detailed_waves[temp_wave_key] = {
+                            "wave_index": b_idx + 1,
+                            "concurrency": c_level,
+                            "records": batch_records,
+                            "mean_latency_s": mean_lat_batch,
+                            "peak_vram_gb": peak_vram_batch,
+                        }
+                        live_json = out_path / "baseline_benchmark_details.json"
+                        with open(live_json, "w", encoding="utf-8") as jf:
+                            json.dump({"summaries": all_summaries, "waves": detailed_waves}, jf, ensure_ascii=False, indent=2)
+
+                        # Tự động nén/cập nhật baseline_results.zip ngay lập tức
+                        zip_target = Path("/kaggle/working/baseline_v2_results.zip") if Path("/kaggle/working").exists() else (out_path.parent / "baseline_v2_results.zip")
+                        import zipfile
+                        with zipfile.ZipFile(zip_target, "w", zipfile.ZIP_DEFLATED) as zf:
+                            for f_item in out_path.glob("*"):
+                                if f_item.is_file():
+                                    zf.write(f_item, arcname=f_item.name)
+                        print(f"  💾 [Auto-Save] Đã lưu kết quả Wave {b_idx+1} và đóng gói vào {zip_target.name}", flush=True)
+                    except Exception as save_err:
+                        pass
+
+                    if oom_in_batch > 0:
+                        oom_encountered = True
+                        print(f"\n🛑 ĐÃ KÍCH HOẠT NGƯỠNG TRÀN VRAM (CUDA OOM = {oom_in_batch}/{current_batch_size}) TẠI WAVE {b_idx+1}! Dừng mức concurrency={c_level}.")
+                        break
+
+                ok_w = [r for r in wave_records if not r["oom"]]
+                oom_cnt = sum(1 for r in wave_records if r["oom"])
+                lats = sorted([r["latency_s"] for r in ok_w])
+                p95_l = round(lats[min(len(lats) - 1, int(len(lats) * 0.95))], 2) if lats else 0.0
+
+                wave_summary = {
+                    "concurrency": c_level,
+                    "total_requests": len(wave_records),
+                    "success_count": len(ok_w),
+                    "oom_count": oom_cnt,
+                    "oom_rate_pct": round(100.0 * oom_cnt / max(1, len(wave_records)), 1),
+                    "mean_latency_s": round(statistics.mean(lats), 2) if lats else 0.0,
+                    "p95_latency_s": p95_l,
+                    "mean_ttft_ms": round(statistics.mean([r["ttft_ms"] for r in ok_w]), 1) if ok_w else 0.0,
+                    "mean_tokens_per_sec": round(statistics.mean([r["tokens_per_sec"] for r in ok_w]), 2) if ok_w else 0.0,
+                    "system_throughput_tps": round(sum(r["completion_tokens"] for r in ok_w) / max(0.01, sum(r["latency_s"] for r in ok_w)), 2) if ok_w else 0.0,
+                    "peak_vram_gb": round(max([r["vram_peak_mb"] for r in wave_records], default=0.0) / 1024.0, 2),
+                    "faithfulness_pct": round(100.0 * statistics.mean([r["faithfulness"] for r in ok_w]), 1) if ok_w else 0.0,
+                    "answer_correctness_pct": round(
+                        100.0 * statistics.mean([r["answer_correctness"] for r in ok_w]), 1
+                    ) if ok_w else 0.0,
+                    "citation_accuracy_pct": round(
+                        100.0 * sum(1 for r in wave_records if r["exact_citation_match"]) / max(1, len(wave_records)), 1
+                    ),
+                    "quality_score_pct": round(
+                        statistics.mean([r["quality_score_pct"] for r in ok_w]), 1
+                    ) if ok_w else 0.0,
+                }
+                all_summaries.append(wave_summary)
+                detailed_waves[f"concurrency_{c_level}"] = {"summary": wave_summary, "records": wave_records}
+
+                if oom_encountered:
+                    break
+
+                if idx == len(levels) - 1 and step_until_oom and c_level + 5 <= max_concurrency_cap:
+                    levels.append(c_level + 5)
+                idx += 1
+        finally:
+            server.shutdown()
+            server.server_close()
 
     # Lưu kết quả CSV & JSON
     out_path = Path(output_dir)

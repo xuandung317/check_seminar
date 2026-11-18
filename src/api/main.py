@@ -43,6 +43,7 @@ class QueryResponse(BaseModel):
     decode_time_ms: float
     prompt_tokens: int
     completion_tokens: int
+    finish_reason: str
     vram_peak_mb: float
     oom: bool
     guardrail_passed: bool

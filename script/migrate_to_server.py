@@ -22,7 +22,10 @@ if not client.collection_exists(COLLECTION_NAME):
             "dense": models.VectorParams(size=768, distance=models.Distance.COSINE, on_disk=True)
         },
         sparse_vectors_config={
-            "sparse": models.SparseVectorParams(index=models.SparseIndexParams(on_disk=True))
+            "sparse": models.SparseVectorParams(
+                index=models.SparseIndexParams(on_disk=True),
+                modifier=models.Modifier.IDF,  # BM25 needs IDF applied by Qdrant at search time
+            )
         },
         optimizers_config=models.OptimizersConfigDiff(indexing_threshold=0)  # Tắt HNSW threshold lúc nạp để chống timeout
     )

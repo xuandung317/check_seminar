@@ -1,7 +1,7 @@
 import logging
 import threading
 import time
-from typing import Optional
+from typing import List, Optional, Union
 import torch
 import torch._utils  # Ensure torch._utils is bound for torch._dynamo compatibility
 from transformers import AutoModelForCausalLM, AutoTokenizer, TextIteratorStreamer
@@ -21,6 +21,18 @@ def detect_compute_device(preferred: Optional[str] = None) -> str:
     if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
         return "mps"
     return "cpu"
+
+
+def infer_finish_reason(
+    generated_ids: List[int],
+    max_new_tokens: int,
+    eos_ids: Union[int, List[int], None],
+) -> str:
+    """Return "stop" if generation emitted an EOS token, "length" if it hit max_new_tokens without one."""
+    eos_set = {eos_ids} if isinstance(eos_ids, int) else set(eos_ids or [])
+    if any(t in eos_set for t in generated_ids):
+        return "stop"
+    return "length" if len(generated_ids) >= max_new_tokens else "stop"
 
 
 def get_gpu_memory_mb(device: str) -> float:
@@ -141,12 +153,12 @@ class BaselineHFEngine(BaseGenerationEngine):
                 vram_mb = get_gpu_memory_mb(self.device)
                 logger.info(f"[BaselineHFEngine] Model loaded successfully. Allocated GPU/MPS memory: {vram_mb} MB")
             except Exception as e:
-                logger.warning(
-                    f"[BaselineHFEngine] Could not load HuggingFace model '{model_id}' ({e}). "
-                    f"Falling back to deterministic baseline synthesis mode."
-                )
                 self.model = None
                 self.tokenizer = None
+                raise RuntimeError(
+                    f"[BaselineHFEngine] Could not load HuggingFace model '{model_id}': {e}. "
+                    f"Use model_name='mock' explicitly for an offline dry run."
+                ) from e
 
     def _build_chat_inputs(self, prompt: str, system_prompt: str) -> str:
         """Apply chat template if supported by tokenizer, otherwise standard instruction format."""
@@ -166,7 +178,7 @@ class BaselineHFEngine(BaseGenerationEngine):
         return f"<|im_start|>system\n{system_prompt}<|im_end|>\n<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n"
 
     def _fallback_generate(self, prompt: str, start_time: float) -> GenerationResult:
-        """Deterministic extractive fallback when running offline or with model_name='mock'."""
+        """Deterministic extractive answer for explicit dry runs only (model_name='mock'); timings are not real."""
         # Simulate prefill & decode measurement structure
         prompt_words = prompt.split()
         prompt_tokens = int(len(prompt_words) * 1.35)
@@ -202,7 +214,7 @@ class BaselineHFEngine(BaseGenerationEngine):
             vram_allocated_mb=vram,
             peak_vram_mb=vram,
             oom_occurred=False,
-            engine_type="hf_baseline",
+            engine_type="mock",
             model_name=self.config.model_name,
         )
 
@@ -225,6 +237,8 @@ class BaselineHFEngine(BaseGenerationEngine):
             self._load_model()
 
         if self.model is None or self.tokenizer is None:
+            if self.config.model_name != "mock":
+                raise RuntimeError("[BaselineHFEngine] No model/tokenizer loaded; refusing to fabricate an answer.")
             return self._fallback_generate(prompt, t_start)
 
         with self._stats_lock:
@@ -251,7 +265,7 @@ class BaselineHFEngine(BaseGenerationEngine):
                 self.tokenizer,
                 skip_prompt=True,
                 skip_special_tokens=True,
-                timeout=120.0,
+                timeout=180.0,
             )
 
             gen_kwargs = dict(
@@ -267,11 +281,12 @@ class BaselineHFEngine(BaseGenerationEngine):
 
             # Run model.generate in a thread so we can measure exact Time To First Token (TTFT)
             error_holder = []
+            output_holder = []
 
             def _run_generate():
                 try:
                     with torch.no_grad():
-                        self.model.generate(**gen_kwargs)
+                        output_holder.append(self.model.generate(**gen_kwargs))
                 except BaseException as ex:
                     error_holder.append(ex)
                 finally:
@@ -310,9 +325,12 @@ class BaselineHFEngine(BaseGenerationEngine):
                 ttft_ms = total_gen_ms
             decode_ms = max(0.0, total_gen_ms - ttft_ms)
 
-            # Count exact completion tokens
-            completion_ids = self.tokenizer.encode(answer_text, add_special_tokens=False)
-            completion_tokens = max(1, len(completion_ids)) if answer_text else 0
+            # Count the tokens actually generated (model output ids, not re-encoded text)
+            generated_ids = output_holder[0][0][prompt_tokens:].tolist()
+            completion_tokens = len(generated_ids)
+            finish_reason = infer_finish_reason(
+                generated_ids, target_max_tokens, self.model.generation_config.eos_token_id
+            )
 
             total_gen_sec = total_gen_ms / 1000.0
             tokens_per_sec = round(completion_tokens / total_gen_sec, 2) if total_gen_sec > 0 else 0.0
@@ -328,6 +346,7 @@ class BaselineHFEngine(BaseGenerationEngine):
                 tokens_per_sec=tokens_per_sec,
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
+                finish_reason=finish_reason,
                 vram_allocated_mb=vram_after,
                 peak_vram_mb=peak_vram,
                 oom_occurred=False,

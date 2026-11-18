@@ -46,3 +46,8 @@ qdrant_storage/
 *.safetensors
 
 *.zip
+.claude/
+CLAUDE.md
+.claude/worktrees/
+brief.md
+docs/bug-log.md

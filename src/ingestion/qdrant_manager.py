@@ -54,7 +54,8 @@ class QdrantManager:
         if self.config.use_sparse:
             sparse_vectors_config = {
                 "sparse": models.SparseVectorParams(
-                    index=models.SparseIndexParams(on_disk=self.config.on_disk_vectors)
+                    index=models.SparseIndexParams(on_disk=self.config.on_disk_vectors),
+                    modifier=models.Modifier.IDF,  # BM25 needs IDF applied by Qdrant at search time
                 )
             }
 

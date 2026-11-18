@@ -32,7 +32,7 @@ generation:
   batch_size: 1 # Chuẩn baseline tuần tự
   use_vllm: false
   use_paged_attention: false
-  max_new_tokens: 150 # Giảm từ 256 -> 150: Vừa đủ kết luận + căn cứ, giảm 40% thời gian decode
+  max_new_tokens: 512 # BUG-001: 150 cắt cụt 97/100 câu; mục tiêu tỷ lệ finish_reason=length < 5%
   temperature: 0.0 # Greedy search (0.0): Nhanh nhất, không tốn chi phí sampling
   do_sample: false # Tắt sampling để giải mã nhanh nhất và tất định
   use_cache: true # Bật KV Cache chuẩn của HuggingFace

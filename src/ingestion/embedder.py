@@ -2,6 +2,7 @@ import logging
 import math
 from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple, Union
+from pyvi import ViTokenizer
 from src.ingestion.config import IngestionConfig
 
 logger = logging.getLogger(__name__)
@@ -67,15 +68,31 @@ class HybridEmbedder:
             try:
                 from fastembed import SparseTextEmbedding
                 logger.info(f"Loading FastEmbed sparse model '{self.config.sparse_model_name}'...")
-                self.sparse_model = SparseTextEmbedding(model_name=self.config.sparse_model_name)
+                self.sparse_model = SparseTextEmbedding(
+                    model_name=self.config.sparse_model_name,
+                    disable_stemmer=True,  # English stemmer/stopwords do not fit Vietnamese
+                )
                 logger.info("FastEmbed sparse model loaded successfully.")
             except Exception as e:
                 logger.warning(f"FastEmbed sparse model unavailable ({e}). Using built-in Term-Frequency sparse vectorizer.")
                 self.sparse_model = None
 
+    def _prepare(self, texts: List[str]) -> List[str]:
+        """Lowercase and word-segment (pyvi) so documents and queries get identical preprocessing."""
+        return [ViTokenizer.tokenize(t.lower()) for t in texts]
+
+    def _log_truncation(self, texts: List[str]) -> None:
+        """Warn when texts exceed the dense model's max_seq_length (their tail is cut off)."""
+        lengths = [len(ids) for ids in self.dense_model.tokenizer(texts, add_special_tokens=True)["input_ids"]]
+        truncated = sum(n > self.dense_model.max_seq_length for n in lengths)
+        if truncated:
+            logger.warning(f"{truncated}/{len(texts)} texts exceed {self.dense_model.max_seq_length} tokens and are truncated.")
+
     def embed_dense(self, texts: List[str]) -> List[List[float]]:
         """Compute normalized dense embeddings for a batch of texts."""
+        texts = self._prepare(texts)
         if self.dense_model is not None:
+            self._log_truncation(texts)
             embeddings = self.dense_model.encode(
                 texts,
                 batch_size=self.config.dense_batch_size,
@@ -115,6 +132,7 @@ class HybridEmbedder:
         if not self.config.use_sparse:
             return []
 
+        texts = self._prepare(texts)
         if self.sparse_model is not None:
             try:
                 results = list(self.sparse_model.embed(texts))
@@ -130,6 +148,13 @@ class HybridEmbedder:
 
         # Fallback to built-in sparse vectorizer
         return [self._builtin_sparse_vector(t) for t in texts]
+
+    def embed_sparse_query(self, texts: List[str]) -> List[Dict[str, Any]]:
+        """Compute BM25 query vectors (weight 1.0 per token); Qdrant applies IDF at search time."""
+        if self.sparse_model is None:
+            raise RuntimeError("Sparse model is not loaded; cannot encode queries for BM25 search.")
+        results = list(self.sparse_model.query_embed(self._prepare(texts)))
+        return [{"indices": r.indices.tolist(), "values": r.values.tolist()} for r in results]
 
     def embed_batch(self, texts: List[str]) -> Tuple[List[List[float]], Optional[List[Dict[str, Any]]]]:
         """Generate both dense and sparse vectors for a batch of texts."""

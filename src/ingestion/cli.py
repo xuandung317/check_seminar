@@ -91,6 +91,7 @@ def main():
     run_parser.add_argument("--batch-size", type=int, default=512, help="Batch size for embedding and upsert")
     run_parser.add_argument("--dense-batch-size", type=int, default=256, help="SentenceTransformer encode batch size")
     run_parser.add_argument("--no-fp16", action="store_true", help="Disable FP16 dense encoding on CUDA")
+    run_parser.add_argument("--collection", type=str, default=None, help="Target collection name (default: from config)")
 
     # Command: verify
     verify_parser = subparsers.add_parser("verify", help="Verify Qdrant collection status and test query")
@@ -108,6 +109,8 @@ def main():
         config.dense_batch_size = args.dense_batch_size
     if hasattr(args, "no_fp16") and args.no_fp16:
         config.use_fp16 = False
+    if getattr(args, "collection", None):
+        config.collection_name = args.collection
 
     if args.command == "run":
         handle_run(args, config)
