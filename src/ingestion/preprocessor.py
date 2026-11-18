@@ -1,13 +1,21 @@
 import ast
 import csv
+import hashlib
 import logging
+import re
 import uuid
 from typing import Dict, Generator, List, Optional
 from src.ingestion.schemas import EnrichedChunk, LawMetadata
 
 logger = logging.getLogger(__name__)
 
-UUID_NAMESPACE = uuid.UUID("6ba7b810-9dad-11d1-80b4-00c04fd430c8")  # UUID DNS namespace
+UUID_NAMESPACE = uuid.UUID("6ba7b810-9dad-11d1-80b4-00c04fd430c8")  # UUID DNS namespace gốc
+
+# Trích xuất nhãn Điểm (a, b, c...) ở đầu chunk
+_POINT_LABEL_RE = re.compile(
+    r"^\s*(?:khoản\s+\d+\s*[.)]\s*)?điểm\s+([^\W\d_])\s*[).:]",
+    flags=re.IGNORECASE | re.UNICODE,
+)
 
 def parse_dept_list(raw_dept: str) -> List[str]:
     """Safely parse department list from legend csv."""
@@ -55,9 +63,22 @@ def load_legend_metadata(legend_csv_path: str) -> Dict[str, LawMetadata]:
         raise
     return legend_map
 
-def generate_chunk_uuid(law_id: str, article_id: str, clause_id: int, point_id: int, sentence_id: int) -> str:
-    """Generate a deterministic UUIDv5 for a chunk based on hierarchical identifiers."""
-    unique_key = f"{law_id}::{article_id}::{clause_id}::{point_id}::{sentence_id}"
+def parse_point_label(content: str) -> Optional[str]:
+    """Trích xuất nhãn Điểm pháp lý (a/b/c...) từ nội dung chunk."""
+    match = _POINT_LABEL_RE.match(content or "")
+    return match.group(1).lower() if match else None
+
+def generate_chunk_uuid(
+    law_id: str,
+    article_id: str,
+    clause_id: int,
+    point_id: int,
+    sentence_id: int,
+    content: str,
+) -> str:
+    """Tạo UUIDv5 ổn định dựa trên định danh phân cấp luật kết hợp hash nội dung chunk để tránh trùng và độc lập thứ tự dòng."""
+    content_hash = hashlib.md5((content or "").strip().encode("utf-8")).hexdigest()[:8]
+    unique_key = f"{law_id}::{article_id}::{clause_id}::{point_id}::{sentence_id}::{content_hash}"
     return str(uuid.uuid5(UUID_NAMESPACE, unique_key))
 
 def build_enriched_text(
@@ -65,7 +86,7 @@ def build_enriched_text(
     meta: Optional[LawMetadata],
     article_title: str,
     clause_id: int,
-    point_id: int,
+    point_label: Optional[str],  # Nhãn Điểm pháp lý ('a','b','c'...)
     content: str,
 ) -> str:
     """Inject hierarchical legal headers into chunk content for contextual embedding."""
@@ -85,8 +106,8 @@ def build_enriched_text(
     loc_parts = []
     if clause_id > 0:
         loc_parts.append(f"Khoản {clause_id}")
-    if point_id > 0:
-        loc_parts.append(f"Điểm {point_id}")
+    if point_label:
+        loc_parts.append(f"Điểm {point_label}")
     loc_header = f"[{' - '.join(loc_parts)}]" if loc_parts else ""
 
     parts = [f"[{context_header}]"]
@@ -109,8 +130,8 @@ def stream_enriched_chunks(
         reader = csv.DictReader(f)
         yielded_count = 0
 
-        for current_idx, row in enumerate(reader):
-            if current_idx < start_offset:
+        for row_idx, row in enumerate(reader):
+            if row_idx < start_offset:
                 continue
             if limit is not None and yielded_count >= limit:
                 break
@@ -123,9 +144,15 @@ def stream_enriched_chunks(
             sentence_id = int(row.get("sentence_id", 0)) if str(row.get("sentence_id", "")).isdigit() else 0
             content = row.get("content", "").strip()
 
+            point_label = parse_point_label(content)    # Nhãn Điểm pháp lý thực tế
+
             meta = legend_map.get(law_id)
-            point_uuid = generate_chunk_uuid(law_id, article_id, clause_id, point_id, sentence_id)
-            enriched_text = build_enriched_text(law_id, meta, article_title, clause_id, point_id, content)
+            point_uuid = generate_chunk_uuid(
+                law_id, article_id, clause_id, point_id, sentence_id, content
+            )
+            enriched_text = build_enriched_text(
+                law_id, meta, article_title, clause_id, point_label, content
+            )
 
             yield EnrichedChunk(
                 point_uuid=point_uuid,
@@ -133,7 +160,8 @@ def stream_enriched_chunks(
                 article_id=article_id,
                 article_title=article_title,
                 clause_id=clause_id,
-                point_id=point_id,
+                point_id=point_id,          
+                point_label=point_label,     # Nhãn pháp lý thực tế (a/b/c/...) hoặc None
                 sentence_id=sentence_id,
                 year=meta.year if meta else 0,
                 doc_type=meta.doc_type if meta else "",

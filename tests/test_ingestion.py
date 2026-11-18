@@ -5,6 +5,7 @@ from src.ingestion.preprocessor import (
     build_enriched_text,
     generate_chunk_uuid,
     load_legend_metadata,
+    parse_point_label,
     stream_enriched_chunks,
 )
 from src.ingestion.schemas import LawMetadata
@@ -22,12 +23,26 @@ def test_legend_metadata_loading():
     print("✓ test_legend_metadata_loading passed")
 
 def test_uuid_idempotency():
-    u1 = generate_chunk_uuid("100/2019/nđ-cp", "5", 1, 0, 0)
-    u2 = generate_chunk_uuid("100/2019/nđ-cp", "5", 1, 0, 0)
-    u3 = generate_chunk_uuid("100/2019/nđ-cp", "5", 1, 1, 0)
+    u1 = generate_chunk_uuid("100/2019/nđ-cp", "5", 1, 0, 0, "Phạt tiền từ 200.000 đồng đến 400.000 đồng")
+    u2 = generate_chunk_uuid("100/2019/nđ-cp", "5", 1, 0, 0, "Phạt tiền từ 200.000 đồng đến 400.000 đồng")
+    u3 = generate_chunk_uuid("100/2019/nđ-cp", "5", 1, 0, 0, "Phạt tiền từ 400.000 đồng đến 600.000 đồng")
     assert u1 == u2, "UUID generation must be 100% idempotent"
-    assert u1 != u3, "Different chunk parameters must have different UUIDs"
+    assert u1 != u3, "Different content must produce different UUIDs"
     print("✓ test_uuid_idempotency passed")
+
+def test_parse_point_label():
+    # Điểm chữ thường, chữ hoa và ký tự đặc biệt tiếng Việt 'đ'
+    assert parse_point_label("điểm a) Nội dung điểm a") == "a"
+    assert parse_point_label("  khoản 1. điểm b) Nội dung điểm b") == "b"
+    assert parse_point_label("Điểm C. Quy định viết hoa") == "c"
+    assert parse_point_label("điểm đ: trường hợp đặc biệt") == "đ"
+    # Các trường hợp không phải nhãn Điểm (tránh bắt nhầm)
+    assert parse_point_label("điểm này không được tính") is None
+    assert parse_point_label("thời điểm thực hiện nghĩa vụ") is None
+    assert parse_point_label("nhiều điểm mới trong luật") is None
+    assert parse_point_label("điểm 12 quy định") is None
+    assert parse_point_label("") is None
+    print("✓ test_parse_point_label passed")
 
 def test_build_enriched_text():
     meta = LawMetadata(
@@ -41,13 +56,13 @@ def test_build_enriched_text():
         meta=meta,
         article_title="Điều 5. Xử phạt người điều khiển xe ô tô",
         clause_id=1,
-        point_id=2,
+        point_label="a",
         content="Phạt tiền từ 200.000 đồng đến 400.000 đồng",
     )
     assert "Văn bản: 100/2019/nđ-cp" in enriched
     assert "Năm: 2019" in enriched
     assert "Điều 5" in enriched
-    assert "Khoản 1 - Điểm 2" in enriched
+    assert "Khoản 1 - Điểm a" in enriched
     print("✓ test_build_enriched_text passed")
 
 def test_streaming_chunks():
@@ -75,6 +90,7 @@ def test_embedder_sparse():
 if __name__ == "__main__":
     test_legend_metadata_loading()
     test_uuid_idempotency()
+    test_parse_point_label()
     test_build_enriched_text()
     test_streaming_chunks()
     test_embedder_sparse()

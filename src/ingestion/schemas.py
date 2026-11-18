@@ -27,6 +27,7 @@ class EnrichedChunk(BaseModel):
     article_title: str
     clause_id: int
     point_id: int
+    point_label: Optional[str] = None       # Nhãn điểm pháp lý thực tế
     sentence_id: int
     year: int
     doc_type: str
@@ -35,8 +36,12 @@ class EnrichedChunk(BaseModel):
     enriched_text: str
 
 class CheckpointState(BaseModel):
+    # Offset (số row CSV đã được Qdrant xác nhận) – dùng để resume an toàn
     last_processed_index: int = 0
     total_processed: int = 0
     total_chunks: int = 0
     is_completed: bool = False
+    # Hash của manifest (corpus file + embedding config) để phát hiện khi
+    # corpus hoặc config thay đổi giữa các lần resume
+    manifest_fingerprint: str = ""
     last_updated: str = ""

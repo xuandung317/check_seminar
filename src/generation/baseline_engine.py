@@ -250,6 +250,7 @@ class BaselineHFEngine(BaseGenerationEngine):
         vram_before = get_gpu_memory_mb(self.device)
 
         try:
+            t_input_start = time.perf_counter()
             formatted_chat = self._build_chat_inputs(prompt, sys_prompt)
             input_device = getattr(self.model, "device", self.device)
             inputs = self.tokenizer(
@@ -278,6 +279,8 @@ class BaselineHFEngine(BaseGenerationEngine):
             )
             if self.config.do_sample and self.config.temperature > 0:
                 gen_kwargs["temperature"] = self.config.temperature
+
+            input_preparation_ms = (time.perf_counter() - t_input_start) * 1000.0
 
             # Run model.generate in a thread so we can measure exact Time To First Token (TTFT)
             error_holder = []
@@ -347,6 +350,7 @@ class BaselineHFEngine(BaseGenerationEngine):
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
                 finish_reason=finish_reason,
+                input_preparation_ms=round(input_preparation_ms, 2),
                 vram_allocated_mb=vram_after,
                 peak_vram_mb=peak_vram,
                 oom_occurred=False,

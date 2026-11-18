@@ -19,7 +19,7 @@ class IngestionConfig:
     failed_batches_path: str = str(BASE_DIR / "failed_batches.jsonl")
 
     # Qdrant configuration
-    collection_name: str = "vietnamese_legal_knowledge"
+    collection_name: str = "vietnamese_legal_knowledge_v2"
     qdrant_url: Optional[str] = os.getenv("QDRANT_URL", None)  # e.g. "http://localhost:6333"
     qdrant_api_key: Optional[str] = os.getenv("QDRANT_API_KEY", None)
     qdrant_storage_path: Optional[str] = os.getenv("QDRANT_STORAGE_PATH", DEFAULT_STORAGE_PATH)  # Local disk storage mode
@@ -29,7 +29,7 @@ class IngestionConfig:
     hnsw_m: int = 16
     hnsw_ef_construct: int = 128
     disable_indexing_during_ingest: bool = True  # Tạm tắt HNSW threshold lúc nạp, build 1 lần khi xong (Tăng tốc 3-5x)
-    wait_upsert: bool = False                    # False: Bất đồng bộ WAL, không block GPU
+    wait_upsert: bool = True                     # True: Qdrant xác nhận trước khi ghi checkpoint – tránh mất data khi resume
 
     # Embedding models
     dense_model_name: str = "bkai-foundation-models/vietnamese-bi-encoder"

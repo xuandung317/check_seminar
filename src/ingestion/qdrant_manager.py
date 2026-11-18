@@ -21,7 +21,7 @@ class QdrantManager:
             return QdrantClient(
                 url=self.config.qdrant_url,
                 api_key=self.config.qdrant_api_key,
-                prefer_grpc=False,   # Đặt False để đi thẳng qua HTTP REST
+                prefer_grpc=False,   # Dùng HTTP REST (False) thay vì gRPC để đảm bảo kết nối ổn định qua Docker/Firewall
                 timeout=60.0,        
             )
         else:
@@ -86,14 +86,14 @@ class QdrantManager:
 
     def enable_indexing(self, threshold: int = 20000) -> None:
         """Re-enable HNSW indexing and optimization after bulk upload finishes."""
-        try:
-            self.client.update_collection(
-                collection_name=self.config.collection_name,
-                optimizer_config=models.OptimizersConfigDiff(indexing_threshold=threshold),
-            )
-            logger.info(f"Re-enabled HNSW indexer (indexing_threshold={threshold}). Qdrant is optimizing index in background...")
-        except Exception as e:
-            logger.warning(f"Could not update optimizer config: {e}")
+        self.client.update_collection(
+            collection_name=self.config.collection_name,
+            optimizers_config=models.OptimizersConfigDiff(indexing_threshold=threshold),
+        )
+        logger.info(
+            "Re-enabled HNSW indexer (indexing_threshold=%s). "
+            "Qdrant is building index in background...", threshold
+        )
 
     def _create_payload_indexes(self) -> None:
         """Create indexes on frequently filtered fields."""

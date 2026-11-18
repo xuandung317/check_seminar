@@ -1,5 +1,6 @@
 import logging
 import math
+import zlib
 from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple, Union
 from pyvi import ViTokenizer
@@ -118,8 +119,8 @@ class HybridEmbedder:
         values = []
 
         for token, count in counts.items():
-            # Hash token to a stable 32-bit positive integer index
-            idx = abs(hash(token)) % (2**31 - 1)
+            # Hash token to a stable 32-bit positive integer index using CRC32 (deterministic across processes)
+            idx = zlib.crc32(token.encode("utf-8")) % (2**31 - 1)
             tf = count / total_tokens
             weight = math.log1p(count) * (1.0 + math.log(max(1, len(token))))
             indices.append(idx)
