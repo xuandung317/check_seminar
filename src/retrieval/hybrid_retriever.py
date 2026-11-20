@@ -1,4 +1,3 @@
-import logging
 from typing import Any, Dict, List, Optional
 from qdrant_client import QdrantClient
 from qdrant_client.http import models
@@ -8,7 +7,10 @@ from src.ingestion.embedder import HybridEmbedder
 from src.retrieval.config import RetrievalConfig
 from src.retrieval.schemas import RetrievedChunk
 
-logger = logging.getLogger(__name__)
+
+class RetrievalError(RuntimeError):
+    """Qdrant query failed; the request must be recorded as failed, not answered without context."""
+
 
 class HybridRetriever:
     """Connects to Qdrant and performs Hybrid Search (Dense + Sparse RRF)."""
@@ -38,7 +40,10 @@ class HybridRetriever:
         top_k: int = 40,
         filter_dict: Optional[Dict[str, Any]] = None,
     ) -> List[RetrievedChunk]:
-        """Perform Hybrid Search on Qdrant and return list of RetrievedChunk objects."""
+        """Perform Hybrid Search on Qdrant and return list of RetrievedChunk objects.
+
+        Raises RetrievalError if the Qdrant query fails. Zero matching points is a valid empty list.
+        """
         # 1. Generate query embeddings (sparse uses the BM25 query encoding, not the document one)
         dense_query = self.embedder.embed_dense([query])[0]
         sparse_vecs = self.embedder.embed_sparse_query([query]) if self.config.fusion_mode == "rrf" else None
@@ -57,68 +62,56 @@ class HybridRetriever:
         # 3. Query Qdrant
         collection_name = self.config.collection_name
 
-        try:
-            if self.config.fusion_mode == "rrf" and sparse_vecs is not None and len(sparse_vecs) > 0:
-                sp = sparse_vecs[0]
-                sparse_query = models.SparseVector(
-                    indices=sp["indices"],
-                    values=sp["values"],
-                )
+        if self.config.fusion_mode == "rrf" and sparse_vecs is not None and len(sparse_vecs) > 0:
+            sp = sparse_vecs[0]
+            sparse_query = models.SparseVector(
+                indices=sp["indices"],
+                values=sp["values"],
+            )
 
-                prefetch = [
-                    models.Prefetch(
-                        query=dense_query,
-                        using="dense",
-                        filter=qdrant_filter,
-                        limit=top_k,
-                    ),
-                    models.Prefetch(
-                        query=sparse_query,
-                        using="sparse",
-                        filter=qdrant_filter,
-                        limit=top_k,
-                    ),
-                ]
-
-                response = self.client.query_points(
-                    collection_name=collection_name,
-                    prefetch=prefetch,
-                    query=models.FusionQuery(fusion=models.Fusion.RRF),
-                    limit=top_k,
-                )
-            else:
-                # Dense-only search fallback
-                response = self.client.query_points(
-                    collection_name=collection_name,
+            prefetch = [
+                models.Prefetch(
                     query=dense_query,
                     using="dense",
                     filter=qdrant_filter,
                     limit=top_k,
+                ),
+                models.Prefetch(
+                    query=sparse_query,
+                    using="sparse",
+                    filter=qdrant_filter,
+                    limit=top_k,
+                ),
+            ]
+            query_args: Dict[str, Any] = dict(prefetch=prefetch, query=models.FusionQuery(fusion=models.Fusion.RRF))
+        else:
+            # Dense-only search
+            query_args = dict(query=dense_query, using="dense", filter=qdrant_filter)
+
+        try:
+            response = self.client.query_points(collection_name=collection_name, limit=top_k, **query_args)
+        except Exception as e:  # re-raised with context, never swallowed (measurement rule #1)
+            raise RetrievalError(f"Qdrant query failed (collection={collection_name}): {e}") from e
+
+        # 4. Parse points into RetrievedChunk schemas (outside the try: bad payloads keep their own error type)
+        retrieved_chunks: List[RetrievedChunk] = []
+        for pt in response.points:
+            payload = pt.payload or {}
+            retrieved_chunks.append(
+                RetrievedChunk(
+                    point_id=str(pt.id),
+                    law_id=str(payload.get("law_id", "")),
+                    article_id=str(payload.get("article_id", "")),
+                    article_title=str(payload.get("article_title", "")),
+                    clause_id=int(payload.get("clause_id", 0)),
+                    point_id_num=int(payload.get("point_id", 0)),
+                    sentence_id=int(payload.get("sentence_id", 0)),
+                    year=int(payload.get("year", 0)),
+                    doc_type=str(payload.get("doc_type", "")),
+                    dept=payload.get("dept", []) if isinstance(payload.get("dept"), list) else [],
+                    chunk_content=str(payload.get("chunk_content", "")),
+                    score=float(pt.score or 0.0),
                 )
+            )
 
-            # 4. Parse points into RetrievedChunk schemas
-            retrieved_chunks: List[RetrievedChunk] = []
-            for pt in response.points:
-                payload = pt.payload or {}
-                retrieved_chunks.append(
-                    RetrievedChunk(
-                        point_id=str(pt.id),
-                        law_id=str(payload.get("law_id", "")),
-                        article_id=str(payload.get("article_id", "")),
-                        article_title=str(payload.get("article_title", "")),
-                        clause_id=int(payload.get("clause_id", 0)),
-                        point_id_num=int(payload.get("point_id", 0)),
-                        sentence_id=int(payload.get("sentence_id", 0)),
-                        year=int(payload.get("year", 0)),
-                        doc_type=str(payload.get("doc_type", "")),
-                        dept=payload.get("dept", []) if isinstance(payload.get("dept"), list) else [],
-                        chunk_content=str(payload.get("chunk_content", "")),
-                        score=float(pt.score or 0.0),
-                    )
-                )
-
-            return retrieved_chunks
-
-        except Exception as e:
-            logger.error(f"Error during Qdrant search: {e}")
-            return []
+        return retrieved_chunks

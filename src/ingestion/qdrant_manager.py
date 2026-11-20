@@ -21,7 +21,7 @@ class QdrantManager:
             return QdrantClient(
                 url=self.config.qdrant_url,
                 api_key=self.config.qdrant_api_key,
-                prefer_grpc=False,   # Dùng HTTP REST (False) thay vì gRPC để đảm bảo kết nối ổn định qua Docker/Firewall
+                prefer_grpc=self.config.prefer_grpc,  # mặc định False = REST (xem config.py)
                 timeout=60.0,        
             )
         else:

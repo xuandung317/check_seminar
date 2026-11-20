@@ -15,7 +15,12 @@ def setup_logging(verbose: bool = False):
         datefmt="%Y-%m-%d %H:%M:%S",
     )
 
-def handle_run(args, config: IngestionConfig):
+def handle_run(args: argparse.Namespace, config: IngestionConfig) -> None:
+    if args.full and not config.qdrant_url:
+        raise RuntimeError(
+            "run --full requires QDRANT_URL: start a Qdrant server and ingest straight into it "
+            "(local mode is for --sample only)."
+        )
     pipeline = IngestionPipeline(config)
     sample_limit: Optional[int] = args.sample if args.sample and args.sample > 0 else None
     pipeline.run(
@@ -76,7 +81,7 @@ def handle_reset(args, config: IngestionConfig):
     else:
         print("Reset aborted.")
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Production Ingestion Pipeline for Vietnamese Legal Corpus")
     parser.add_argument("-v", "--verbose", action="store_true", help="Enable verbose debug logging")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -88,29 +93,31 @@ def main():
     run_group.add_argument("--full", action="store_true", help="Ingest the entire corpus (~391k chunks)")
     run_parser.add_argument("--recreate", action="store_true", help="Recreate collection from scratch")
     run_parser.add_argument("--no-resume", action="store_true", help="Do not resume from checkpoint")
-    run_parser.add_argument("--batch-size", type=int, default=512, help="Batch size for embedding and upsert")
-    run_parser.add_argument("--dense-batch-size", type=int, default=256, help="SentenceTransformer encode batch size")
+    run_parser.add_argument("--batch-size", type=int, default=None, help="Batch size for embedding and upsert (default: from config/env)")
+    run_parser.add_argument("--dense-batch-size", type=int, default=None, help="SentenceTransformer encode batch size (default: from config/env)")
     run_parser.add_argument("--no-fp16", action="store_true", help="Disable FP16 dense encoding on CUDA")
     run_parser.add_argument("--collection", type=str, default=None, help="Target collection name (default: from config)")
 
-    # Command: verify
-    verify_parser = subparsers.add_parser("verify", help="Verify Qdrant collection status and test query")
+    subparsers.add_parser("verify", help="Verify Qdrant collection status and test query")
+    subparsers.add_parser("reset", help="Reset collection and checkpoint")
+    return parser
 
-    # Command: reset
-    reset_parser = subparsers.add_parser("reset", help="Reset collection and checkpoint")
-
-    args = parser.parse_args()
-    setup_logging(args.verbose)
-    config = IngestionConfig()
-
-    if hasattr(args, "batch_size") and args.batch_size:
+def apply_cli_overrides(args: argparse.Namespace, config: IngestionConfig) -> IngestionConfig:
+    """Override config only for flags the user actually passed; otherwise keep the config/env values."""
+    if getattr(args, "batch_size", None) is not None:
         config.batch_size = args.batch_size
-    if hasattr(args, "dense_batch_size") and args.dense_batch_size:
+    if getattr(args, "dense_batch_size", None) is not None:
         config.dense_batch_size = args.dense_batch_size
-    if hasattr(args, "no_fp16") and args.no_fp16:
+    if getattr(args, "no_fp16", False):
         config.use_fp16 = False
     if getattr(args, "collection", None):
         config.collection_name = args.collection
+    return config
+
+def main() -> None:
+    args = build_parser().parse_args()
+    setup_logging(args.verbose)
+    config = apply_cli_overrides(args, IngestionConfig())
 
     if args.command == "run":
         handle_run(args, config)

@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 import torch
 
+from src.retrieval.hybrid_retriever import RetrievalError
 from src.utils.monitor import HardwareMonitor
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -36,6 +37,7 @@ _BENCH = threading.local()
 
 
 def _error_type(exc):
+    if isinstance(exc, RetrievalError): return "retrieval_error"  # Qdrant query failed (not an OOM, not the client)
     msg = str(exc).lower()
     torch_oom = getattr(torch, "OutOfMemoryError", ())
     if isinstance(exc, MemoryError) or (isinstance(exc, OSError) and exc.errno == errno.ENOMEM): return "ram_oom"
@@ -53,6 +55,14 @@ def _metric_add(name, elapsed):
 
 
 def _install_stage_timers(pipeline):
+    """Wrap retrieval stages with per-request (thread-local) timers. All values in ms, one request each.
+
+    - embedding_ms: wall time of embed_dense + embed_sparse_query during retrieval, INCLUDING the wait for
+      the embedder lock. Quality scoring also calls embed_dense; the handler restores the retrieval value.
+    - embed_lock_wait_ms (set by the handler, not here): time this request waited for the embedder lock
+      during retrieval only, read right after search. Encode time alone = embedding_ms - embed_lock_wait_ms.
+    - qdrant_query_ms: query_points round trip, RRF included. aggregation_ms, prompt_build_ms: as named.
+    """
     embedder = pipeline.retrieval_pipeline.retriever.embedder
     targets = [(embedder, "embed_dense", "embedding_ms"),
                (embedder, "embed_sparse_query", "embedding_ms"),
@@ -150,149 +160,7 @@ def _save_csv_rows(path, rows):
             w.writeheader(); w.writerows(rows)
 
 # ==============================================================================
-# 1. BỘ CÂU HỎI & ĐÁP ÁN CHUẨN (GOLDEN QA DATASET - NHÚNG SẴN TRONG FILE)
-# ==============================================================================
-BUILTIN_GOLDEN_QA: List[Dict[str, Any]] = [
-    {
-        "id": "Q01",
-        "domain": "Ngoại giao - Biển hiệu cơ quan đại diện",
-        "question": "Đường kính hình Quốc huy và kích thước chữ trên biển hiệu của cơ quan đại diện Việt Nam ở nước ngoài được quy định như thế nào?",
-        "ground_truth_law_id": "01/2010/tt-bng",
-        "ground_truth_article_id": "7",
-        "ground_truth_clauses": "Khoản 4 (Điểm a, Điểm b) và Khoản 5 Điều 7",
-        "golden_answer": "1. Kết luận: Quốc huy đặt trên cùng, chính giữa biển hiệu với đường kính tối thiểu bằng 03 lần chiều cao chữ tên cơ quan đại diện bằng tiếng Việt; khổ chữ tên văn phòng trực thuộc, nhà riêng lớn hơn từ 1,2 đến 1,5 lần khổ chữ tên cơ quan đại diện.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 7] (Khoản 4 Điểm a, Điểm b và Khoản 5 Điều 7 Thông tư 01/2010/TT-BNG).\n3. Phân tích chi tiết: Biển hiệu viết bằng hai thứ tiếng (tiếng Việt viết trước, tiếng nước ngoài viết sau) bằng chữ in hoa, khổ chữ bằng nhau.",
-    },
-    {
-        "id": "Q02",
-        "domain": "Ngoại giao - Treo Quốc huy và Quốc kỳ",
-        "question": "Quy định chung về việc treo Quốc huy và Quốc kỳ Việt Nam ngoài trời khi trời tối tại trụ sở cơ quan đại diện ở nước ngoài như thế nào?",
-        "ground_truth_law_id": "01/2010/tt-bng",
-        "ground_truth_article_id": "8",
-        "ground_truth_clauses": "Khoản 1, Khoản 2 và Khoản 3 Điều 8",
-        "golden_answer": "1. Kết luận: Trụ sở cơ quan đại diện và văn phòng trực thuộc bắt buộc phải treo Quốc huy và Quốc kỳ Việt Nam; khi treo Quốc kỳ Việt Nam ngoài trời vào buổi tối phải có đèn chiếu sáng.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 8] (Khoản 1, Khoản 2, Khoản 3 Điều 8 Thông tư 01/2010/TT-BNG).",
-    },
-    {
-        "id": "Q03",
-        "domain": "Ngoại giao - Vị trí treo Quốc huy",
-        "question": "Trường hợp trụ sở cơ quan đại diện nằm trong một tòa nhà văn phòng mà vì lý do kiến trúc không treo được Quốc huy phía trên cửa chính thì xử lý thế nào?",
-        "ground_truth_law_id": "01/2010/tt-bng",
-        "ground_truth_article_id": "9",
-        "ground_truth_clauses": "Khoản 1 và Khoản 2 Điều 9",
-        "golden_answer": "1. Kết luận: Nếu vì lý do kiến trúc không treo được Quốc huy phía trên cửa chính của văn phòng làm việc thì Quốc huy được treo tại tiền sảnh trong văn phòng, trực diện với cửa chính.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 9] (Khoản 1 và Khoản 2 Điều 9 Thông tư 01/2010/TT-BNG).",
-    },
-    {
-        "id": "Q04",
-        "domain": "Ngoại giao - Phòng tiếp khách đối ngoại",
-        "question": "Vị trí đặt Quốc kỳ Việt Nam và ảnh hoặc tượng Chủ tịch Hồ Chí Minh trong phòng tiếp khách đối ngoại tại cơ quan đại diện được quy định ra sao?",
-        "ground_truth_law_id": "01/2010/tt-bng",
-        "ground_truth_article_id": "11",
-        "ground_truth_clauses": "Khoản 1 và Khoản 2 Điều 11",
-        "golden_answer": "1. Kết luận: Ảnh hoặc tượng Chủ tịch Hồ Chí Minh đặt ở chính giữa phía sau nơi ngồi của người chủ trì; Quốc kỳ Việt Nam treo trên cột cờ đặt phía bên trái ảnh hoặc tượng (nhìn từ phía đối diện), đỉnh ảnh hoặc tượng không cao hơn đỉnh ngôi sao vàng trên Quốc kỳ.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 11] (Khoản 1 và Khoản 2 Điều 11 Thông tư 01/2010/TT-BNG).",
-    },
-    {
-        "id": "Q05",
-        "domain": "Ngoại giao - Cắm Quốc kỳ trên xe riêng",
-        "question": "Khi nào xe riêng của người đứng đầu cơ quan đại diện Việt Nam ở nước ngoài không cắm Quốc kỳ Việt Nam?",
-        "ground_truth_law_id": "01/2010/tt-bng",
-        "ground_truth_article_id": "13",
-        "ground_truth_clauses": "Khoản 1 và Khoản 2 Điều 13",
-        "golden_answer": "1. Kết luận: Xe riêng của người đứng đầu cơ quan đại diện không cắm Quốc kỳ Việt Nam khi đi trong đội hình đoàn xe đón tiếp đoàn Việt Nam thăm quốc gia hay tổ chức quốc tế tiếp nhận khi xe ô tô của Trưởng đoàn Việt Nam có cắm Quốc kỳ Việt Nam.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 13] (Khoản 1 và Khoản 2 Điều 13 Thông tư 01/2010/TT-BNG).",
-    },
-    {
-        "id": "Q06",
-        "domain": "Ngoại giao - Treo ảnh lãnh đạo",
-        "question": "Trong hoạt động đối ngoại do cơ quan đại diện tổ chức có treo ảnh lãnh đạo hai nước thì vị trí và loại ảnh lãnh đạo Việt Nam được quy định như thế nào?",
-        "ground_truth_law_id": "01/2010/tt-bng",
-        "ground_truth_article_id": "15",
-        "ground_truth_clauses": "Khoản 1, Khoản 2 và Khoản 3 Điều 15",
-        "golden_answer": "1. Kết luận: Ảnh lãnh đạo hai quốc gia treo song song, cao ngang nhau; treo ảnh Chủ tịch Hồ Chí Minh nếu quốc gia tiếp nhận treo ảnh lãnh tụ dân tộc, treo ảnh Chủ tịch nước nếu quốc gia tiếp nhận treo ảnh nguyên thủ đương nhiệm; nếu do cơ quan đại diện tổ chức thì ảnh lãnh đạo Việt Nam treo bên phải theo hướng nhìn vào ảnh.\n2. Căn cứ pháp lý: [Văn bản: 01/2010/tt-bng, Điều 15] (Khoản 1, Khoản 2, Khoản 3 Điều 15 Thông tư 01/2010/TT-BNG).",
-    },
-    {
-        "id": "Q07",
-        "domain": "Kinh doanh Casino - Vi phạm kiểm soát nội bộ",
-        "question": "Hành vi bố trí người quản lý, điều hành Điểm kinh doanh casino không đáp ứng đầy đủ điều kiện theo quy định pháp luật bị áp dụng hình thức xử phạt bổ sung nào?",
-        "ground_truth_law_id": "03/2017/nđ-cp",
-        "ground_truth_article_id": "54",
-        "ground_truth_clauses": "Khoản 3 và Khoản 4 Điều 54",
-        "golden_answer": "1. Kết luận: Bị áp dụng hình thức xử phạt bổ sung là tước quyền sử dụng Giấy chứng nhận đủ điều kiện kinh doanh casino từ 06 tháng đến 12 tháng.\n2. Căn cứ pháp lý: [Văn bản: 03/2017/nđ-cp, Điều 54] (Khoản 3 và Khoản 4 Điều 54 Nghị định 03/2017/NĐ-CP).",
-    },
-    {
-        "id": "Q08",
-        "domain": "Kinh doanh Casino - Vi phạm trả thưởng",
-        "question": "Hành vi cố tình kéo dài thời gian trả thưởng hoặc xác nhận tiền trúng thưởng casino không đúng đối tượng bị xử phạt bổ sung và khắc phục hậu quả như thế nào?",
-        "ground_truth_law_id": "03/2017/nđ-cp",
-        "ground_truth_article_id": "55",
-        "ground_truth_clauses": "Khoản 1, 2, 3 và Khoản 4 (Điểm a, Điểm b) Điều 55",
-        "golden_answer": "1. Kết luận: Bị tước quyền sử dụng Giấy chứng nhận đủ điều kiện kinh doanh casino từ 03 tháng đến 06 tháng; buộc thực hiện việc trả thưởng cho người chơi theo đúng thể lệ (Điểm a Khoản 4) và buộc thu hồi giấy xác nhận tiền trúng thưởng sai quy định (Điểm b Khoản 4).\n2. Căn cứ pháp lý: [Văn bản: 03/2017/nđ-cp, Điều 55] (Khoản 1, 2, 3 và Khoản 4 Điểm a, b Điều 55 Nghị định 03/2017/NĐ-CP).",
-    },
-    {
-        "id": "Q09",
-        "domain": "Xây dựng - Chi phí trong giá ca máy thi công",
-        "question": "Giá ca máy và thiết bị thi công xây dựng chưa bao gồm những khoản chi phí nào?",
-        "ground_truth_law_id": "06/2016/tt-bxd",
-        "ground_truth_article_id": "26",
-        "ground_truth_clauses": "Khoản 2 Điều 26",
-        "golden_answer": "1. Kết luận: Giá ca máy và thiết bị thi công xây dựng chưa gồm chi phí xây dựng nhà bao che cho máy, nền móng máy, hệ thống cấp điện, khí nén, hệ thống cấp thoát nước tại hiện trường, lắp đặt, tháo dỡ một số loại máy như trạm trộn bê tông xi măng, trạm trộn bê tông nhựa, cần trục di chuyển trên ray, cần trục tháp.\n2. Căn cứ pháp lý: [Văn bản: 06/2016/tt-bxd, Điều 26] (Khoản 2 Điều 26 Thông tư 06/2016/TT-BXD).",
-    },
-    {
-        "id": "Q10",
-        "domain": "Xây dựng - Phương pháp xác định giá ca máy",
-        "question": "Trình tự xác định giá ca máy và thiết bị thi công xây dựng được thực hiện theo các bước nào?",
-        "ground_truth_law_id": "06/2016/tt-bxd",
-        "ground_truth_article_id": "27",
-        "ground_truth_clauses": "Khoản 1 (Điểm a, b, c) và Khoản 2 Điều 27",
-        "golden_answer": "1. Kết luận: Thực hiện theo trình tự 3 bước: (a) lập danh mục máy và thiết bị thi công xây dựng; (b) xác định các định mức hao phí tính giá ca máy; (c) tính toán giá ca máy và thiết bị thi công xây dựng.\n2. Căn cứ pháp lý: [Văn bản: 06/2016/tt-bxd, Điều 27] (Khoản 1 Điểm a, b, c và Khoản 2 Điều 27 Thông tư 06/2016/TT-BXD).",
-    },
-    {
-        "id": "Q11",
-        "domain": "An toàn lao động - Vận chuyển đá bằng băng tải",
-        "question": "Khi vận chuyển đá bằng hệ thống băng tải thì cần đảm bảo những yêu cầu kỹ thuật an toàn nào?",
-        "ground_truth_law_id": "02/2012/tt-blđtbxh",
-        "ground_truth_article_id": "18",
-        "ground_truth_clauses": "Khoản 1 Điều 18",
-        "golden_answer": "1. Kết luận: Hệ thống băng tải phải có tín hiệu (chuông, đèn), các máy rót vật liệu vào băng phải có hệ thống ngắt tự động khi băng tải gặp sự cố, phải có bộ phận dừng băng khẩn cấp đặt dọc theo tuyến băng.\n2. Căn cứ pháp lý: [Văn bản: 02/2012/tt-blđtbxh, Điều 18] (Khoản 1 Điều 18 Thông tư 02/2012/TT-BLĐTBXH).",
-    },
-    {
-        "id": "Q12",
-        "domain": "Giao thông vận tải - Quản lý vé thu giá dịch vụ đường bộ",
-        "question": "Vé thu giá dịch vụ sử dụng đường bộ phát hành cho một trạm thu thì có giá trị sử dụng tại trạm thu khác không?",
-        "ground_truth_law_id": "35/2016/tt-bgtvt",
-        "ground_truth_article_id": "9",
-        "ground_truth_clauses": "Khoản 2 Điều 9",
-        "golden_answer": "1. Kết luận: Không. Vé thu giá dịch vụ sử dụng đường bộ phát hành cho trạm thu nào thì chỉ có giá trị sử dụng tại trạm thu đó.\n2. Căn cứ pháp lý: [Văn bản: 35/2016/tt-bgtvt, Điều 9] (Khoản 2 Điều 9 Thông tư 35/2016/TT-BGTVT).",
-    },
-    {
-        "id": "Q13",
-        "domain": "Khoa học & Công nghệ - Thử nghiệm xác định hàm lượng vàng",
-        "question": "Tổ chức đăng ký chỉ định thử nghiệm xác định hàm lượng vàng cần chuẩn bị quy trình và danh mục thiết bị như thế nào?",
-        "ground_truth_law_id": "22/2013/tt-bkhcn",
-        "ground_truth_article_id": "9",
-        "ground_truth_clauses": "Khoản 4 Điều 9",
-        "golden_answer": "1. Kết luận: Phải kèm theo quy trình thử nghiệm xác định hàm lượng vàng và danh mục máy móc, thiết bị và chất chuẩn phục vụ việc thử nghiệm xác định hàm lượng vàng theo mẫu tại Phụ lục II.\n2. Căn cứ pháp lý: [Văn bản: 22/2013/tt-bkhcn, Điều 9] (Khoản 4 Điều 9 Thông tư 22/2013/TT-BKHCN).",
-    },
-    {
-        "id": "Q14",
-        "domain": "Cứu trợ quốc tế - Tiếp nhận viện trợ quốc tế khẩn cấp",
-        "question": "Hồ sơ phê duyệt việc tiếp nhận viện trợ quốc tế khẩn cấp để cứu trợ cần có văn bản gì từ phía bên viện trợ?",
-        "ground_truth_law_id": "50/2020/nđ-cp",
-        "ground_truth_article_id": "8",
-        "ground_truth_clauses": "Điểm b Điều 8",
-        "golden_answer": "1. Kết luận: Cần có văn bản của bên viện trợ thông báo hoặc thỏa thuận viện trợ, danh mục các khoản viện trợ (có bản dịch tiếng Việt kèm theo).\n2. Căn cứ pháp lý: [Văn bản: 50/2020/nđ-cp, Điều 8] (Điểm b Điều 8 Nghị định 50/2020/NĐ-CP).",
-    },
-    {
-        "id": "Q15",
-        "domain": "Văn hóa cơ sở - Đạo đức nghề nghiệp viên chức",
-        "question": "Tiêu chuẩn chung về đạo đức nghề nghiệp đối với viên chức chuyên ngành văn hóa cơ sở được quy định như thế nào?",
-        "ground_truth_law_id": "06/2016/ttlt-bvhttdl-bnv",
-        "ground_truth_article_id": "3",
-        "ground_truth_clauses": "Khoản 1, Khoản 2, Khoản 3 và Khoản 4 Điều 3",
-        "golden_answer": "1. Kết luận: Phải có trách nhiệm cao với công việc được giao, tuân thủ pháp luật, có ý thức học tập nâng cao trình độ chuyên môn, trung thực, khách quan, khiêm tốn khi tiếp xúc nhân dân, thực hành tiết kiệm và có ý thức phối hợp, giúp đỡ đồng nghiệp.\n2. Căn cứ pháp lý: [Văn bản: 06/2016/ttlt-bvhttdl-bnv, Điều 3] (Khoản 1, 2, 3, 4 Điều 3 Thông tư liên tịch 06/2016/TTLT-BVHTTDL-BNV).",
-    },
-]
-
-
-# ==============================================================================
-# 2. MODULE ĐO CHẤT LƯỢNG CÂU TRẢ LỜI (FAITHFULNESS, CORRECTNESS, ROUGE-L, CITE)
+# 1. MODULE ĐO CHẤT LƯỢNG CÂU TRẢ LỜI (FAITHFULNESS, CORRECTNESS, ROUGE-L, CITE)
 # ==============================================================================
 def _normalize_tokens(text: str) -> List[str]:
     clean = re.sub(r"[^\w\s\d/.-]", " ", (text or "").lower())
@@ -444,14 +312,56 @@ def _require_loaded_model(engine: Any) -> None:
         )
 
 
+def _require_cuda_embedder(pipeline: Any) -> None:
+    """Dừng trước khi đo nếu embedder câu hỏi không chạy trên CUDA (đã chốt 2026-11-20); chế độ mock được miễn.
+
+    Cách tự dò thiết bị lặng lẽ rơi về CPU khi CUDA không sẵn sàng hoặc `DEVICE=cpu` còn sót trong môi trường.
+    """
+    if pipeline.generation_engine.config.model_name == "mock":
+        return
+    device = str(getattr(pipeline.retrieval_pipeline.retriever.embedder, "device", None))
+    if not device.startswith("cuda"):
+        raise RuntimeError(
+            f"Embedder câu hỏi đang chạy trên '{device}', không phải CUDA như đã chốt. "
+            "Kiểm tra GPU và biến môi trường DEVICE trước khi đo."
+        )
+
+
 # ==============================================================================
 # 4. SERVER NỘI BỘ (GIỮ NGUYÊN QDRANT & MODEL ĐÃ NẠP) + MULTIPROCESSING WORKER
 # ==============================================================================
+class _BenchHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer whose listen() backlog fits every client fired at once (BUG-003).
+
+    socketserver's default request_queue_size is 5: when the accept thread lags, the 6th+ simultaneous
+    connection can be dropped or reset before it ever reaches the handler.
+    """
+
+    def __init__(self, server_address, handler_class, backlog: int):
+        self.request_queue_size = backlog  # read by server_activate() inside super().__init__
+        super().__init__(server_address, handler_class)
+
+
+def _server_backlog(concurrency_levels: Optional[List[int]], max_concurrency_cap: int) -> int:
+    """listen() backlog: at least the highest concurrency the run can reach, never below 128."""
+    return max(128, max_concurrency_cap, *(concurrency_levels or []))
+
+
+def _read_somaxconn() -> Optional[int]:
+    """Linux silently caps the listen() backlog at net.core.somaxconn; None where /proc is absent (macOS)."""
+    try:
+        return int(Path("/proc/sys/net/core/somaxconn").read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
 def _start_inprocess_rag_server(pipeline, prepared_map: Dict[str, Dict[str, Any]], retrieval_lock_enabled=True,
-                               ram_samples=None, latency_samples=None):
+                               ram_samples=None, latency_samples=None, *, backlog: int):
     """Reuse the loaded pipeline; LOCK ON protects retrieval + prompt construction."""
     retrieval_lock, embed_lock = threading.Lock(), threading.Lock()
     embedder = pipeline.retrieval_pipeline.retriever.embedder
+    device = getattr(embedder, "device", None)
+    embed_device = None if device is None else str(device)  # actual device, recorded on every request
     _install_stage_timers(pipeline)
 
     class _RAGHandler(BaseHTTPRequestHandler):
@@ -485,6 +395,8 @@ def _start_inprocess_rag_server(pipeline, prepared_map: Dict[str, Dict[str, Any]
                         if retrieval_lock_enabled:
                             _BENCH.values["retrieval_lock_hold_ms"] = (time.perf_counter() - t_hold) * 1000
                             retrieval_lock.release()
+                        # read right after retrieval, before quality scoring also takes the embedder lock
+                        _BENCH.values["embed_lock_wait_ms"] = embedder.pop_lock_wait_ms()
                     if not retrieval_lock_enabled:
                         _BENCH.values.update(retrieval_lock_wait_ms=0.0, retrieval_lock_hold_ms=0.0)
 
@@ -524,6 +436,7 @@ def _start_inprocess_rag_server(pipeline, prepared_map: Dict[str, Dict[str, Any]
                     rrf_included_in_qdrant_query=True, aggregation_ms=m.get("aggregation_ms", 0.0),
                     prompt_build_ms=prompt_ms, retrieval_lock_wait_ms=m.get("retrieval_lock_wait_ms", 0.0),
                     retrieval_lock_hold_ms=m.get("retrieval_lock_hold_ms", 0.0), input_preparation_ms=prep,
+                    embed_lock_wait_ms=m.get("embed_lock_wait_ms", 0.0), query_embed_device=embed_device,
                     prefill_ms_proxy=gen_res.ttft_ms, tpot_ms=gen_res.decode_time_ms/max(1, gen_res.completion_tokens-1),
                     cuda_memory_by_gpu=cuda_after, llm_handoff_to_first_token_ms=prep+gen_res.ttft_ms,
                     retrieval_result_to_llm_handoff_ms=prompt_ms,
@@ -543,6 +456,7 @@ def _start_inprocess_rag_server(pipeline, prepared_map: Dict[str, Dict[str, Any]
                     "dispatch_to_handler_ms": max(0.0, (t_req_start-body.get("dispatch_perf",t_req_start))*1000),
                     "queue_wait_ms": None, "retrieval_lock_wait_ms": _BENCH.values.get("retrieval_lock_wait_ms"),
                     "retrieval_lock_hold_ms": _BENCH.values.get("retrieval_lock_hold_ms"),
+                    "embed_lock_wait_ms": _BENCH.values.get("embed_lock_wait_ms"), "query_embed_device": embed_device,
                     "embedding_ms": _BENCH.values.get("embedding_ms", 0.0),
                     "qdrant_query_ms": _BENCH.values.get("qdrant_query_ms", 0.0),
                     "aggregation_ms": _BENCH.values.get("aggregation_ms", 0.0),
@@ -563,11 +477,9 @@ def _start_inprocess_rag_server(pipeline, prepared_map: Dict[str, Dict[str, Any]
                 self.end_headers(); self.wfile.write(data_bytes)
             except (BrokenPipeError, ConnectionResetError): pass
 
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock.bind(("127.0.0.1", 0)); port = sock.getsockname()[1]; sock.close()
-    server = ThreadingHTTPServer(("127.0.0.1", port), _RAGHandler)
+    server = _BenchHTTPServer(("127.0.0.1", 0), _RAGHandler, backlog)  # bind port 0 directly: no reserve/rebind race
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    return server, f"http://127.0.0.1:{port}/query"
+    return server, f"http://127.0.0.1:{server.server_address[1]}/query"
 
 
 def _mp_client_worker(req_idx: int, qid: str, endpoint_url: str, barrier, result_queue):
@@ -631,6 +543,7 @@ def run_full_benchmark(
     if not retrieval_lock_enabled and not pipeline.retrieval_pipeline.retriever.config.qdrant_url:
         raise RuntimeError("LOCK OFF yêu cầu Qdrant Server/Remote; pipeline hiện đang dùng Qdrant Local.")
     _require_loaded_model(pipeline.generation_engine)
+    _require_cuda_embedder(pipeline)
     client = pipeline.retrieval_pipeline.retriever.client
     if hasattr(client, "_client"):
         client._client.force_disable_check_same_thread = True  # server nội bộ gọi Qdrant từ nhiều luồng
@@ -650,8 +563,9 @@ def run_full_benchmark(
             golden_items = json.load(f)
         print(f"📖 Đã nạp {len(golden_items)} câu hỏi từ {p}")
     else:
-        golden_items = BUILTIN_GOLDEN_QA
-        print(f"⚠️ Sử dụng bộ {len(golden_items)} câu mặc định trong mã nguồn.")
+        raise FileNotFoundError(
+            f"Không tìm thấy Golden QA dataset! Hãy chỉ định --golden hoặc kiểm tra file tại {DEFAULT_GOLDEN_PATH}"
+        )
 
     all_summaries = []
     detailed_waves = {}
@@ -689,8 +603,10 @@ def run_full_benchmark(
     single_records = []
     completed_qids = set()
     gpu_samples.extend(_gpu_snapshot("C1_start", 1))
+    server_backlog, somaxconn = _server_backlog(concurrency_levels, max_concurrency_cap), _read_somaxconn()
     single_server, single_endpoint = _start_inprocess_rag_server(
-        pipeline, {item["id"]: item for item in golden_items}, retrieval_lock_enabled, ram_samples, latency_samples
+        pipeline, {item["id"]: item for item in golden_items}, retrieval_lock_enabled, ram_samples, latency_samples,
+        backlog=server_backlog,
     )
     t_single_start = time.perf_counter()
     if resume_checkpoint and checkpoint_file.exists():
@@ -797,7 +713,7 @@ def run_full_benchmark(
     if run_stress_test and first_ram_oom != 1 and first_cuda_oom != 1 and first_guard_stop != 1:
         stress_map = {item["id"]: item for item in golden_items}
         server, endpoint_url = _start_inprocess_rag_server(
-            pipeline, stress_map, retrieval_lock_enabled, ram_samples, latency_samples
+            pipeline, stress_map, retrieval_lock_enabled, ram_samples, latency_samples, backlog=server_backlog
         )
         print(f"✅ Đã khởi chạy server nội bộ cho Stress Test tại: {endpoint_url}")
 
@@ -974,6 +890,8 @@ def run_full_benchmark(
 
                 wave_summary = {
                     "concurrency": c_level,
+                    "server_backlog_requested": server_backlog,
+                    "somaxconn": somaxconn,  # effective backlog on Linux = min(requested, somaxconn)
                     "lock_mode": "on" if retrieval_lock_enabled else "off",
                     "total_requests": len(wave_records),
                     "success_count": len(ok_w),

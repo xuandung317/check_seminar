@@ -1,6 +1,5 @@
 import os
 from src.ingestion.config import IngestionConfig
-from src.ingestion.embedder import HybridEmbedder
 from src.ingestion.preprocessor import (
     build_enriched_text,
     generate_chunk_uuid,
@@ -77,8 +76,9 @@ def test_streaming_chunks():
     print("✓ test_streaming_chunks passed")
 
 def test_embedder_sparse():
-    config = IngestionConfig()
-    embedder = HybridEmbedder(config)
+    # Dùng model giả: trước đây test này chỉ xanh nhờ fallback vector TF khi BM25 không có trong cache
+    from tests.test_ingestion_perf_fixes import make_embedder
+    embedder = make_embedder()
     sparse_vecs = embedder.embed_sparse(["Xử phạt nồng độ cồn xe ô tô vượt quá quy định"])
     assert len(sparse_vecs) == 1
     sp = sparse_vecs[0]

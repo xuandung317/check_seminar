@@ -9,7 +9,7 @@ experiment_name: "baseline_v2"
 description: "Unoptimized RAG Baseline using HuggingFace Transformers FP16, batch_size=1 tuned for Kaggle T4x2"
 
 retrieval:
-  collection_name: "vietnamese_legal_knowledge"
+  collection_name: "vietnamese_legal_knowledge_v2"
   top_k_chunks: 20 # Giảm từ 40 -> 20 để tăng tốc Hybrid Search & RRF
   top_k_articles: 2 # Giữ 2 điều luật liên quan nhất để rút ngắn context prompt
   fusion_mode: "rrf"

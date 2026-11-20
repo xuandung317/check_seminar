@@ -1,12 +1,11 @@
 services:
   qdrant:
     image: qdrant/qdrant:v1.19.0	# khớp với qdrant-client
-    container_name: paretoserve_qdrant
+    container_name: paretoserve_qdrant_v2
     restart: unless-stopped
     stop_grace_period: 30s		# cho Qdrant thời gian flush index khi dừng
     ports:
       - "6333:6333"   # REST API & Web UI Dashboard
-      - "6334:6334"   # gRPC API
     volumes:
       - ./qdrant_storage:/qdrant/storage:z
     environment:

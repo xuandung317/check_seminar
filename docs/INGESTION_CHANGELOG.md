@@ -143,3 +143,23 @@ python -m src.ingestion.cli run --full --recreate
 # 4. Kiểm tra collection sau khi nạp
 python -m src.ingestion.cli verify
 ```
+
+---
+
+## 4. Giảm việc thừa và bỏ fallback lặng lẽ (2026-11-19)
+
+Theo plan `.claude/plans/2026-11-18-ingestion-bottleneck.md`, Phần A. Không đổi nội dung vector (cùng tiền xử lý, cùng model), nên riêng thay đổi này không bắt buộc re-index.
+
+| Vấn đề | Trước khi sửa | Sau khi sửa |
+| :--- | :--- | :--- |
+| Tách từ 2 lần | `embed_batch` gọi pyvi trong cả `embed_dense` và `embed_sparse` | Tách từ 1 lần, dùng chung cho dense và sparse |
+| Tokenize thừa ở đường truy vấn | `embed_dense` luôn chạy `_log_truncation` (tokenize lại câu hỏi) | Chỉ kiểm tra truncation ở đường ingest (`embed_batch`) |
+| Fallback lặng lẽ (cùng kiểu BUG-002) | Lỗi nạp dense → vector 0; lỗi nạp/suy luận BM25 → vector TF tự viết; chỉ ghi warning | `RuntimeError`, dừng chương trình. Đã xoá `_builtin_sparse_vector` (thay cho mục 6 ở bảng 1) |
+| CLI ghi đè config (cùng kiểu BUG-021) | `--batch-size` mặc định 512, `--dense-batch-size` mặc định 256, luôn ghi đè config/env | Mặc định `None`; chỉ ghi đè khi truyền cờ (`apply_cli_overrides`) |
+| `prefer_grpc` bị bỏ qua | `qdrant_manager.py` viết cứng `prefer_grpc=False` | Đọc từ config; mặc định vẫn `False` (REST). Không chuyển sang gRPC |
+| `run --full` ở local mode | Nạp vào SQLite local rồi phải chạy `migrate_to_server.py` | Bắt buộc `QDRANT_URL`, ingest thẳng vào server |
+| Không biết chậm ở đâu | Chỉ in tổng thời gian | In thời gian và % từng giai đoạn cuối mỗi lần chạy |
+
+Đo thử 300 chunk trên Mac (MPS), local mode: dense 90,8%, upsert 5,7%, pyvi 2,0%, truncation 1,0%, BM25 0,3%. **Không đại diện cho T4.**
+
+Test: `tests/test_ingestion_perf_fixes.py` (14 test). `tests/test_ingestion.py::test_embedder_sparse` chuyển sang model giả vì trước đây nó chỉ xanh nhờ fallback.

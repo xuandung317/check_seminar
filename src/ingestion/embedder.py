@@ -1,8 +1,8 @@
 import logging
-import math
-import zlib
-from collections import Counter
-from typing import Any, Dict, List, Optional, Tuple, Union
+import threading
+import time
+from contextlib import contextmanager
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 from pyvi import ViTokenizer
 from src.ingestion.config import IngestionConfig
 
@@ -25,7 +25,15 @@ def detect_device() -> str:
     return "cpu"
 
 class HybridEmbedder:
-    """Production hybrid embedding engine supporting both Dense and Sparse vectors."""
+    """Hybrid embedding engine producing both dense and sparse vectors.
+
+    Thread-safe: every public embed_* call holds one process-wide lock around pyvi + encoding.
+    The lock is class-level, not per instance, because pyvi's CRF tagger is a class attribute shared
+    by all instances, and the HF fast tokenizer must not be entered by two threads at once.
+    """
+
+    _lock = threading.Lock()
+    _tls = threading.local()  # per-thread accumulated lock wait (ms), read by pop_lock_wait_ms()
 
     def __init__(self, config: IngestionConfig):
         self.config = config
@@ -34,131 +42,138 @@ class HybridEmbedder:
         self.sparse_model = None
         self._init_models()
 
-    def _init_models(self):
-        # 1. Initialize Dense Model
+    def _init_models(self) -> None:
+        """Load the dense model and (if enabled) BM25. A failed load stops the run (measurement rule #1)."""
+        self.dense_model = self._load_dense()
+        if self.config.use_sparse:
+            self.sparse_model = self._load_sparse()
+
+    def _load_dense(self) -> Any:
         try:
             from sentence_transformers import SentenceTransformer
             logger.info(f"Loading dense model '{self.config.dense_model_name}' on device '{self.device}'...")
             try:
-                # Try loading from local cache first to avoid slow network checks
-                self.dense_model = SentenceTransformer(
-                    self.config.dense_model_name,
-                    device=self.device,
-                    local_files_only=True,
-                )
-            except Exception:
-                self.dense_model = SentenceTransformer(
-                    self.config.dense_model_name,
-                    device=self.device,
-                )
-
-            # Chuyển sang FP16 trên NVIDIA CUDA (Turing Tensor Cores trên Tesla T4) để tăng tốc 3-5x
-            if getattr(self.config, "use_fp16", False) and str(self.device).startswith("cuda"):
-                try:
-                    self.dense_model = self.dense_model.half()
-                    logger.info("Dense model converted to FP16 (half) for CUDA acceleration.")
-                except Exception as e:
-                    logger.warning(f"Could not convert dense model to half: {e}")
-
-            logger.info("Dense model loaded successfully.")
+                # Try the local cache first to skip slow network checks
+                model = SentenceTransformer(self.config.dense_model_name, device=self.device, local_files_only=True)
+            except OSError:
+                model = SentenceTransformer(self.config.dense_model_name, device=self.device)
         except Exception as e:
-            logger.warning(f"Could not load SentenceTransformer ({e}). Dense embeddings will use dummy fallback if called.")
+            raise RuntimeError(f"Could not load dense model '{self.config.dense_model_name}': {e}") from e
 
-        # 2. Initialize Sparse Model (FastEmbed or Builtin)
-        if self.config.use_sparse:
+        # FP16 on CUDA (T4 Tensor Cores). If conversion fails the model stays FP32: slower, and vectors differ
+        # slightly from an FP16 run, so the warning below must be checked before comparing indexes.
+        if self.config.use_fp16 and str(self.device).startswith("cuda"):
             try:
-                from fastembed import SparseTextEmbedding
-                logger.info(f"Loading FastEmbed sparse model '{self.config.sparse_model_name}'...")
-                self.sparse_model = SparseTextEmbedding(
-                    model_name=self.config.sparse_model_name,
-                    disable_stemmer=True,  # English stemmer/stopwords do not fit Vietnamese
-                )
-                logger.info("FastEmbed sparse model loaded successfully.")
-            except Exception as e:
-                logger.warning(f"FastEmbed sparse model unavailable ({e}). Using built-in Term-Frequency sparse vectorizer.")
-                self.sparse_model = None
+                model = model.half()
+                logger.info("Dense model converted to FP16 (half) for CUDA acceleration.")
+            except RuntimeError as e:
+                logger.warning(f"Could not convert dense model to half: {e}")
+        logger.info("Dense model loaded successfully.")
+        return model
+
+    def _load_sparse(self) -> Any:
+        try:
+            from fastembed import SparseTextEmbedding
+            logger.info(f"Loading FastEmbed sparse model '{self.config.sparse_model_name}'...")
+            model = SparseTextEmbedding(
+                model_name=self.config.sparse_model_name,
+                disable_stemmer=True,  # English stemmer/stopwords do not fit Vietnamese
+            )
+        except Exception as e:
+            raise RuntimeError(f"Could not load sparse model '{self.config.sparse_model_name}': {e}") from e
+        logger.info("FastEmbed sparse model loaded successfully.")
+        return model
+
+    @contextmanager
+    def _exclusive(self) -> Iterator[None]:
+        """Hold the embedder lock; add the time spent waiting for it to this thread's counter."""
+        t0 = time.perf_counter()
+        with HybridEmbedder._lock:
+            HybridEmbedder._tls.lock_wait_ms = self.peek_lock_wait_ms() + (time.perf_counter() - t0) * 1000.0
+            yield
+
+    def peek_lock_wait_ms(self) -> float:
+        """Milliseconds this thread has waited for the embedder lock since the last pop."""
+        return getattr(HybridEmbedder._tls, "lock_wait_ms", 0.0)
+
+    def pop_lock_wait_ms(self) -> float:
+        """Return this thread's accumulated lock wait (ms) and reset it to 0."""
+        waited = self.peek_lock_wait_ms()
+        HybridEmbedder._tls.lock_wait_ms = 0.0
+        return waited
 
     def _prepare(self, texts: List[str]) -> List[str]:
         """Lowercase and word-segment (pyvi) so documents and queries get identical preprocessing."""
         return [ViTokenizer.tokenize(t.lower()) for t in texts]
 
-    def _log_truncation(self, texts: List[str]) -> None:
-        """Warn when texts exceed the dense model's max_seq_length (their tail is cut off)."""
-        lengths = [len(ids) for ids in self.dense_model.tokenizer(texts, add_special_tokens=True)["input_ids"]]
+    def _log_truncation(self, prepared: List[str]) -> None:
+        """Warn when texts exceed the dense model's max_seq_length (their tail is cut off). Ingest path only."""
+        lengths = [len(ids) for ids in self.dense_model.tokenizer(prepared, add_special_tokens=True)["input_ids"]]
         truncated = sum(n > self.dense_model.max_seq_length for n in lengths)
         if truncated:
-            logger.warning(f"{truncated}/{len(texts)} texts exceed {self.dense_model.max_seq_length} tokens and are truncated.")
+            logger.warning(f"{truncated}/{len(prepared)} texts exceed {self.dense_model.max_seq_length} tokens and are truncated.")
+
+    def _encode_dense(self, prepared: List[str]) -> List[List[float]]:
+        """Encode already-prepared texts into normalized dense vectors."""
+        if self.dense_model is None:
+            raise RuntimeError("Dense model is not loaded.")
+        embeddings = self.dense_model.encode(
+            prepared,
+            batch_size=self.config.dense_batch_size,
+            show_progress_bar=False,
+            normalize_embeddings=True,
+            convert_to_numpy=True,
+        )
+        return embeddings.tolist()
+
+    def _encode_sparse(self, prepared: List[str]) -> List[Dict[str, List[Any]]]:
+        """Encode already-prepared texts into BM25 document vectors. Inference errors propagate."""
+        if self.sparse_model is None:
+            raise RuntimeError("Sparse model is not loaded.")
+        return [
+            {"indices": res.indices.tolist(), "values": res.values.tolist()}
+            for res in self.sparse_model.embed(prepared)
+        ]
 
     def embed_dense(self, texts: List[str]) -> List[List[float]]:
-        """Compute normalized dense embeddings for a batch of texts."""
-        texts = self._prepare(texts)
-        if self.dense_model is not None:
-            self._log_truncation(texts)
-            embeddings = self.dense_model.encode(
-                texts,
-                batch_size=self.config.dense_batch_size,
-                show_progress_bar=False,
-                normalize_embeddings=True,
-                convert_to_numpy=True,
-            )
-            return embeddings.tolist()
-        else:
-            # Deterministic dummy embedding for offline testing
-            logger.warning("Using fallback zero vectors for dense embedding.")
-            return [[0.0] * self.config.dense_dim for _ in texts]
+        """Dense vectors for raw texts (query path): prepare then encode, no truncation check."""
+        with self._exclusive():
+            return self._encode_dense(self._prepare(texts))
 
-    def _builtin_sparse_vector(self, text: str) -> Dict[str, Any]:
-        """Built-in lightweight sparse representation based on token hashing and TF-IDF weighting."""
-        tokens = [t.lower() for t in text.split() if len(t) > 1]
-        if not tokens:
-            return {"indices": [0], "values": [0.0]}
-
-        counts = Counter(tokens)
-        total_tokens = len(tokens)
-        indices = []
-        values = []
-
-        for token, count in counts.items():
-            # Hash token to a stable 32-bit positive integer index using CRC32 (deterministic across processes)
-            idx = zlib.crc32(token.encode("utf-8")) % (2**31 - 1)
-            tf = count / total_tokens
-            weight = math.log1p(count) * (1.0 + math.log(max(1, len(token))))
-            indices.append(idx)
-            values.append(round(weight, 4))
-
-        return {"indices": indices, "values": values}
-
-    def embed_sparse(self, texts: List[str]) -> List[Dict[str, Any]]:
-        """Compute sparse vectors for a batch of texts."""
+    def embed_sparse(self, texts: List[str]) -> List[Dict[str, List[Any]]]:
+        """BM25 document vectors for raw texts."""
         if not self.config.use_sparse:
             return []
-
-        texts = self._prepare(texts)
-        if self.sparse_model is not None:
-            try:
-                results = list(self.sparse_model.embed(texts))
-                sparse_vectors = []
-                for res in results:
-                    sparse_vectors.append({
-                        "indices": res.indices.tolist() if hasattr(res.indices, "tolist") else list(res.indices),
-                        "values": res.values.tolist() if hasattr(res.values, "tolist") else list(res.values),
-                    })
-                return sparse_vectors
-            except Exception as e:
-                logger.warning(f"FastEmbed inference error: {e}. Falling back to built-in sparse vectorizer.")
-
-        # Fallback to built-in sparse vectorizer
-        return [self._builtin_sparse_vector(t) for t in texts]
+        with self._exclusive():
+            return self._encode_sparse(self._prepare(texts))
 
     def embed_sparse_query(self, texts: List[str]) -> List[Dict[str, Any]]:
         """Compute BM25 query vectors (weight 1.0 per token); Qdrant applies IDF at search time."""
         if self.sparse_model is None:
             raise RuntimeError("Sparse model is not loaded; cannot encode queries for BM25 search.")
-        results = list(self.sparse_model.query_embed(self._prepare(texts)))
+        with self._exclusive():
+            results = list(self.sparse_model.query_embed(self._prepare(texts)))
         return [{"indices": r.indices.tolist(), "values": r.values.tolist()} for r in results]
 
-    def embed_batch(self, texts: List[str]) -> Tuple[List[List[float]], Optional[List[Dict[str, Any]]]]:
-        """Generate both dense and sparse vectors for a batch of texts."""
-        dense_vecs = self.embed_dense(texts)
-        sparse_vecs = self.embed_sparse(texts) if self.config.use_sparse else None
+    def embed_batch(
+        self, texts: List[str], timings: Optional[Dict[str, float]] = None
+    ) -> Tuple[List[List[float]], Optional[List[Dict[str, List[Any]]]]]:
+        """Dense + sparse vectors for a batch of documents; texts are word-segmented once and shared.
+
+        If `timings` is given, the seconds spent in each stage are added to it
+        (prepare, truncation_check, dense, sparse).
+        """
+        with self._exclusive():
+            t0 = time.perf_counter()
+            prepared = self._prepare(texts)
+            t1 = time.perf_counter()
+            self._log_truncation(prepared)
+            t2 = time.perf_counter()
+            dense_vecs = self._encode_dense(prepared)
+            t3 = time.perf_counter()
+            sparse_vecs = self._encode_sparse(prepared) if self.config.use_sparse else None
+            t4 = time.perf_counter()
+        if timings is not None:
+            for stage, seconds in (("prepare", t1 - t0), ("truncation_check", t2 - t1), ("dense", t3 - t2), ("sparse", t4 - t3)):
+                timings[stage] = timings.get(stage, 0.0) + seconds
         return dense_vecs, sparse_vecs

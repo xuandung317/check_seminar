@@ -31,7 +31,7 @@ Module **Ingestion** chịu trách nhiệm xử lý toàn bộ kho dữ liệu v
                                       ▼
                       ┌───────────────────────────────┐
                       │    pipeline.py & checkpoint   │
-                      │  - Batching (batch_size=256)  │
+                      │  - Batching (env BATCH_SIZE)  │
                       │  - .ingestion_checkpoint.json │
                       │  - failed_batches.jsonl       │
                       └───────────────┬───────────────┘
@@ -69,7 +69,7 @@ Trong văn bản luật, các Điểm/Khoản thường không mang đầy đủ
 ```
 
 ### 2.3. Tiết kiệm Bộ nhớ (Memory Efficiency & Streaming)
-- Không nạp toàn bộ file CSV 200MB vào RAM. Hàm `stream_enriched_chunks()` sử dụng Python Generator để đọc từng dòng và phân lô `batch_size=256`.
+- Không nạp toàn bộ file CSV 200MB vào RAM. Hàm `stream_enriched_chunks()` sử dụng Python Generator để đọc từng dòng và phân lô theo `batch_size` (mặc định trong `config.py`, ghi đè bằng env `BATCH_SIZE` hoặc cờ `--batch-size`).
 - Collection Qdrant được cấu hình `on_disk=True` cho cả Vector và Payload, giúp lưu trữ 400k vector mà không gây tràn RAM máy phát triển.
 
 ### 2.4. Khả năng Phục hồi (Checkpointing & Resumability)
@@ -130,6 +130,7 @@ Collection `vietnamese_legal_knowledge` hỗ trợ đồng thời:
 - `m = 16`: Số lượng liên kết tối đa trên mỗi node đồ thị.
 - `ef_construct = 128`: Độ sâu tìm kiếm láng giềng khi xây dựng index.
 - `on_disk = True`: Đồ thị HNSW được ghi nhận trực tiếp xuống đĩa.
+- **Chỉ áp dụng cho Qdrant server.** Local mode (`QdrantClient(path=...)`, khi không đặt `QDRANT_URL`) tìm kiếm vét cạn, không dựng HNSW và bỏ qua payload index (Qdrant in cảnh báo "Payload indexes have no effect in the local Qdrant"). Local mode chỉ dùng cho `--sample`.
 
 ### 4.3. Payload Indexes
 Tự động đánh chỉ mục các trường lọc dữ liệu để tăng tốc độ truy vấn metadata:
@@ -158,18 +159,23 @@ PYTHONPATH=. python -m src.ingestion.cli run --sample 500
 # 4. Nạp thử nghiệm và tạo mới lại collection từ đầu
 PYTHONPATH=. python -m src.ingestion.cli run --sample 500 --recreate
 
-# 5. Chạy nạp toàn bộ kho luật (~391,000 chunks)
-PYTHONPATH=. python -m src.ingestion.cli run --full
+# 5. Chạy nạp toàn bộ kho luật (~391,000 chunks): bắt buộc có Qdrant server và QDRANT_URL,
+#    ingest thẳng vào server qua REST (không cần migrate_to_server.py). Thiếu QDRANT_URL → dừng.
+QDRANT_URL=http://localhost:6333 PYTHONPATH=. python -m src.ingestion.cli run --full
 
 # 6. Tiếp tục tiến trình bị dừng (tự động đọc .ingestion_checkpoint.json)
-PYTHONPATH=. python -m src.ingestion.cli run --full
+QDRANT_URL=http://localhost:6333 PYTHONPATH=. python -m src.ingestion.cli run --full
 
-# 7. Tùy chỉnh kích thước batch (mặc định 256)
-PYTHONPATH=. python -m src.ingestion.cli run --full --batch-size 128
+# 7. Tùy chỉnh kích thước batch (không truyền cờ → dùng giá trị trong config/env)
+QDRANT_URL=http://localhost:6333 PYTHONPATH=. python -m src.ingestion.cli run --full --batch-size 128
 
 # 8. Xóa sạch collection và checkpoint
 PYTHONPATH=. python -m src.ingestion.cli reset
 ```
+
+Lưu ý khi chạy:
+- Không nạp được dense model hoặc BM25 → chương trình dừng với `RuntimeError`. Không còn fallback sang vector 0 hay vector TF tự viết.
+- Cuối mỗi lần chạy, log in thời gian và % của từng giai đoạn: `prepare` (pyvi), `truncation_check`, `dense`, `sparse`, `build_points`, `upsert`, `enable_indexing`, `other` (đọc CSV, checkpoint). Mẫu số là wall-clock cả lần chạy.
 
 ---
 
