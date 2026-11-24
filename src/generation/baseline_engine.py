@@ -77,13 +77,15 @@ def empty_gpu_cache(device: str):
 
 
 class BaselineHFEngine(BaseGenerationEngine):
-    """
-    Unoptimized Baseline Generation Engine using pure HuggingFace Transformers (FP16).
-    - Each request runs with batch_size = 1 (single prompt per model.generate call, no Continuous Batching).
-    - Allows concurrent requests to enter model.generate() simultaneously without a mutex lock,
-      exposing real GPU compute contention and concurrent KV Cache VRAM growth / OOM.
-    - Uses standard contiguous KV cache (no PagedAttention, no vLLM).
-    - Measures exact TTFT (Time to First Token), Decode time, Tokens/sec, and VRAM/MPS peak.
+    """Động cơ sinh câu trả lời Baseline dùng HuggingFace Transformers gốc (FP16).
+    
+    Đặc điểm cốt lõi phục vụ bài toán Stress Test:
+    - Xử lý đơn lẻ: batch_size = 1 (mỗi câu gọi model.generate() độc lập, không có Continuous Batching).
+    - CỐ TÌNH KHÔNG KHÓA hàm generate(): Cho phép nhiều request cùng lúc ùa vào gọi GPU sinh từ.
+      Mục đích là để "thử tải cực hạn", xem VRAM của KV Cache phình to ra sao và đo chính xác
+      hệ thống chịu được bao nhiêu người trước khi bị tràn VRAM (CUDA OOM).
+    - Dùng bộ nhớ đệm KV Cache liền mảnh chuẩn (chưa có tối ưu PagedAttention hay vLLM).
+    - Đo đạc chính xác: TTFT (thời gian ra chữ đầu), thời gian Decode, tốc độ sinh từ (TPS), và đỉnh VRAM.
     """
 
     def __init__(self, config: Optional[GenerationConfig] = None, lazy_load: bool = False):
@@ -91,7 +93,8 @@ class BaselineHFEngine(BaseGenerationEngine):
         self.device = detect_compute_device(self.config.device)
         self.tokenizer = None
         self.model = None
-        # Lock ONLY for thread-safe model initialization (NOT for blocking concurrent generate() calls)
+        # Khóa này CHỈ DÙNG DUY NHẤT LÚC NẠP MODEL (để tránh 2 luồng cùng nạp đè model 15GB lên VRAM).
+        # Tuyệt đối KHÔNG dùng khóa này để chặn các lượt sinh từ generate() đồng thời.
         self._load_lock = threading.Lock()
         self._stats_lock = threading.Lock()
         self._active_requests = 0

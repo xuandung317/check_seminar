@@ -331,10 +331,12 @@ def _require_cuda_embedder(pipeline: Any) -> None:
 # 4. SERVER NỘI BỘ (GIỮ NGUYÊN QDRANT & MODEL ĐÃ NẠP) + MULTIPROCESSING WORKER
 # ==============================================================================
 class _BenchHTTPServer(ThreadingHTTPServer):
-    """ThreadingHTTPServer whose listen() backlog fits every client fired at once (BUG-003).
+    """Máy chủ HTTP Benchmark mở rộng hàng đợi kết nối Socket.
 
-    socketserver's default request_queue_size is 5: when the accept thread lags, the 6th+ simultaneous
-    connection can be dropped or reset before it ever reaches the handler.
+    Mặc định của Python chỉ có hàng đợi chờ (request_queue_size) là 5. Khi kiểm thử tải cao
+    (15 - 30 client cùng bắn request trong 1 mili-giây), kết nối thứ 6 trở đi sẽ bị hệ điều hành từ chối
+    hoặc ngắt đột ngột (Connection reset by peer). Lớp này cho phép nới rộng hàng đợi (backlog >= 128)
+    để đón nhận đầy đủ toàn bộ client đồng thời mà không bị rớt kết nối mạng.
     """
 
     def __init__(self, server_address, handler_class, backlog: int):
@@ -520,7 +522,7 @@ def run_full_benchmark(
     """
     Chạy trực tiếp trên `pipeline` (Qdrant + Qwen-7B) ĐÃ NẠP SẴN trong hệ thống:
     - Bước 1: Chạy từng request đơn lẻ (Concurrency = 1) đo Latency, TTFT, Tok/s, VRAM, Chất lượng trả lời
-              trên TOÀN BỘ 500 câu hỏi (có lưu checkpoint tự động để tránh mất dữ liệu).
+              trên TOÀN BỘ 100 câu hỏi (có lưu checkpoint tự động để tránh mất dữ liệu).
     - Bước 2: Dùng `multiprocessing.Process` + `multiprocessing.Barrier` bắn đồng thời 5, 10, 15... requests
               cùng lúc cho đến khi kích hoạt ngưỡng tràn VRAM (CUDA Out of Memory).
     """
