@@ -2,6 +2,10 @@
 
 **ParetoServe** là hệ thống truy xuất thông tin pháp lý (Legal Information Retrieval) và hỏi đáp dựa trên tri thức văn bản luật Việt Nam (Legal RAG), được xây dựng chuẩn production trên nền tảng **Qdrant Vector Database**, tối ưu hóa tăng tốc phần cứng cho **Apple Silicon Metal (MPS)**.
 
+**Hướng nghiên cứu:** đánh đổi hiệu năng phục vụ × độ trung thực pháp lý khi nhiều người hỏi đồng thời trên GPU giới hạn
+(Kaggle 2× T4). Đóng góp chính là chọn lọc và phân bổ ngân sách ngữ cảnh theo cấu trúc Luật → Điều → Khoản → Điểm.
+Chi tiết: [brief.md](brief.md) (không có trong git) và [docs/README.md](docs/README.md).
+
 ---
 
 ## 📑 Mục lục Tài liệu Chi tiết

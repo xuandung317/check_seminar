@@ -52,13 +52,17 @@ class HybridEmbedder:
         try:
             from sentence_transformers import SentenceTransformer
             logger.info(f"Loading dense model '{self.config.dense_model_name}' on device '{self.device}'...")
+            revision = self.config.dense_model_revision
             try:
                 # Try the local cache first to skip slow network checks
-                model = SentenceTransformer(self.config.dense_model_name, device=self.device, local_files_only=True)
+                model = SentenceTransformer(self.config.dense_model_name, device=self.device,
+                                            revision=revision, local_files_only=True)
             except OSError:
-                model = SentenceTransformer(self.config.dense_model_name, device=self.device)
+                model = SentenceTransformer(self.config.dense_model_name, device=self.device, revision=revision)
         except Exception as e:
             raise RuntimeError(f"Could not load dense model '{self.config.dense_model_name}': {e}") from e
+        if self.config.dense_max_length is not None:
+            model.max_seq_length = self.config.dense_max_length
 
         # FP16 on CUDA (T4 Tensor Cores). If conversion fails the model stays FP32: slower, and vectors differ
         # slightly from an FP16 run, so the warning below must be checked before comparing indexes.
@@ -103,23 +107,24 @@ class HybridEmbedder:
         return waited
 
     def _prepare(self, texts: List[str]) -> List[str]:
-        """Lowercase and word-segment (pyvi) so documents and queries get identical preprocessing."""
+        """BM25 input: lowercase and word-segment (pyvi), identical for documents and queries. Dense gets raw text."""
         return [ViTokenizer.tokenize(t.lower()) for t in texts]
 
-    def _log_truncation(self, prepared: List[str]) -> None:
-        """Warn when texts exceed the dense model's max_seq_length (their tail is cut off). Ingest path only."""
+    def _log_truncation(self, prepared: List[str]) -> List[int]:
+        """Token length of each dense input; warn when some exceed max_seq_length (tail is cut). Ingest path only."""
         lengths = [len(ids) for ids in self.dense_model.tokenizer(prepared, add_special_tokens=True)["input_ids"]]
         truncated = sum(n > self.dense_model.max_seq_length for n in lengths)
         if truncated:
             logger.warning(f"{truncated}/{len(prepared)} texts exceed {self.dense_model.max_seq_length} tokens and are truncated.")
+        return lengths
 
-    def _encode_dense(self, prepared: List[str]) -> List[List[float]]:
-        """Encode already-prepared texts into normalized dense vectors."""
+    def _encode_dense(self, prepared: List[str], batch_size: Optional[int] = None) -> List[List[float]]:
+        """Encode already-prepared texts into normalized dense vectors (batch_size defaults to config)."""
         if self.dense_model is None:
             raise RuntimeError("Dense model is not loaded.")
         embeddings = self.dense_model.encode(
             prepared,
-            batch_size=self.config.dense_batch_size,
+            batch_size=batch_size or self.config.dense_batch_size,
             show_progress_bar=False,
             normalize_embeddings=True,
             convert_to_numpy=True,
@@ -136,9 +141,9 @@ class HybridEmbedder:
         ]
 
     def embed_dense(self, texts: List[str]) -> List[List[float]]:
-        """Dense vectors for raw texts (query path): prepare then encode, no truncation check."""
+        """Dense vectors for raw texts (query path): encode as-is, no truncation check."""
         with self._exclusive():
-            return self._encode_dense(self._prepare(texts))
+            return self._encode_dense(list(texts))
 
     def embed_sparse(self, texts: List[str]) -> List[Dict[str, List[Any]]]:
         """BM25 document vectors for raw texts."""
@@ -156,24 +161,34 @@ class HybridEmbedder:
         return [{"indices": r.indices.tolist(), "values": r.values.tolist()} for r in results]
 
     def embed_batch(
-        self, texts: List[str], timings: Optional[Dict[str, float]] = None
+        self,
+        texts: List[str],
+        timings: Optional[Dict[str, float]] = None,
+        counts: Optional[Dict[str, int]] = None,
+        dense_batch_size: Optional[int] = None,
     ) -> Tuple[List[List[float]], Optional[List[Dict[str, List[Any]]]]]:
-        """Dense + sparse vectors for a batch of documents; texts are word-segmented once and shared.
+        """Dense + sparse vectors for a batch of documents.
 
-        If `timings` is given, the seconds spent in each stage are added to it
-        (prepare, truncation_check, dense, sparse).
+        Dense gets the raw text; sparse gets lowercase + pyvi text (segmented once). If given: `timings` accumulates seconds per stage
+        (prepare, truncation_check, dense, sparse); `counts` accumulates `dense_tokens` and `dense_truncated`
+        (texts longer than max_seq_length); `dense_batch_size` overrides the config batch for this call.
         """
         with self._exclusive():
             t0 = time.perf_counter()
             prepared = self._prepare(texts)
+            dense_inputs = list(texts)
             t1 = time.perf_counter()
-            self._log_truncation(prepared)
+            lengths = self._log_truncation(dense_inputs)
             t2 = time.perf_counter()
-            dense_vecs = self._encode_dense(prepared)
+            dense_vecs = self._encode_dense(dense_inputs, dense_batch_size)
             t3 = time.perf_counter()
             sparse_vecs = self._encode_sparse(prepared) if self.config.use_sparse else None
             t4 = time.perf_counter()
         if timings is not None:
             for stage, seconds in (("prepare", t1 - t0), ("truncation_check", t2 - t1), ("dense", t3 - t2), ("sparse", t4 - t3)):
                 timings[stage] = timings.get(stage, 0.0) + seconds
+        if counts is not None:
+            counts["dense_tokens"] = counts.get("dense_tokens", 0) + sum(lengths)
+            truncated = sum(n > self.dense_model.max_seq_length for n in lengths)
+            counts["dense_truncated"] = counts.get("dense_truncated", 0) + truncated
         return dense_vecs, sparse_vecs

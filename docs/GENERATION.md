@@ -1,10 +1,15 @@
 # Tài liệu Kỹ thuật Tầng Generation & Orchestration Baseline (`src/generation/`, `src/pipeline.py`, `src/api/`)
 
-Tài liệu này mô tả chi tiết thiết kế và cách vận hành tầng **Generation (Baseline Engine)**, **Guardrails**, **Orchestration Pipeline** và **FastAPI Server** trong dự án **ParetoServe** (*An Accuracy-Preserving Inference Framework for Enterprise RAG via Cache-Quantization Co-Design under Constrained On-Premise Resources*).
+Tài liệu này mô tả chi tiết thiết kế và cách vận hành tầng **Generation (Baseline Engine)**, **Guardrails**, **Orchestration Pipeline** và **FastAPI Server** trong dự án **ParetoServe** (định hướng hiện tại: *Legal Structure-Aware Context Budgeting for Concurrent Legal RAG Serving*, xem [`../brief.md`](../brief.md)).
 
 ---
 
 ## 1. Vai trò của Kiến trúc Baseline trong Đề tài ParetoServe
+
+> Cập nhật 2026-11-25: engine HF, vLLM và các biến thể AWQ/GPTQ thuộc **Tầng 1 — serving baseline**, không phải đóng góp
+> khoa học. Mốc so sánh chính thức là B0 FIFO và B1 static batching; chế độ "nhiều thread cùng gọi generate" chỉ để chẩn đoán
+> (CLAUDE.md §6). Các file `vllm_paged_attention.yaml`, `quantization_*.yaml` nhắc ở dưới đã bị xoá ở commit `8aeb38b`
+> (TODO: tạo lại khi viết giao thức E3). Phần dưới đây mô tả thiết kế ban đầu.
 
 Trong thực nghiệm hệ thống, **Baseline Engine (`src/generation/baseline_engine.py`)** được thiết kế có chủ đích như một **"Điểm chuẩn cơ sở chưa tối ưu" (Unoptimized HuggingFace FP16 Baseline)** nhằm định lượng hóa 3 bài toán hạ tầng cốt lõi:
 

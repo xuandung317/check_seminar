@@ -83,11 +83,11 @@ def test_embed_batch_segments_each_text_once() -> None:
     assert CountingTokenizer.calls == len(TEXTS)
 
 
-def test_dense_and_sparse_receive_same_prepared_text() -> None:
+def test_dense_gets_raw_text_sparse_gets_segmented_text() -> None:
     embedder = make_embedder()
     embedder.embed_batch(TEXTS)
-    assert embedder.dense_model.seen == embedder.sparse_model.docs
-    assert "công_an" in embedder.dense_model.seen[0]
+    assert embedder.dense_model.seen == TEXTS
+    assert "công_an" in embedder.sparse_model.docs[0]
 
 
 def test_query_path_skips_truncation_tokenizer() -> None:

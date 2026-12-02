@@ -1,4 +1,4 @@
-"""Tests for BUG-008: documents and queries must get identical preprocessing (lowercase + word segmentation)."""
+"""Tests for BUG-008 (bge-m3): dense gets raw text, BM25 gets lowercase + pyvi; documents and queries match per branch."""
 import sys
 import types
 from types import SimpleNamespace
@@ -52,22 +52,30 @@ def make_embedder() -> HybridEmbedder:
     return embedder
 
 
-def test_documents_and_queries_get_same_preprocessing() -> None:
+def test_dense_gets_raw_text_on_document_and_query_paths() -> None:
     embedder = make_embedder()
     embedder.embed_batch([QUESTION])            # document path (ingest)
     embedder.embed_dense([QUESTION])            # query path, dense
-    embedder.embed_sparse_query([QUESTION])     # query path, sparse
-    doc_dense, query_dense = embedder.dense_model.seen
-    assert doc_dense == query_dense
-    assert embedder.sparse_model.docs == embedder.sparse_model.queries == [doc_dense]
+    assert embedder.dense_model.seen == [QUESTION, QUESTION]
 
 
-def test_preprocessing_lowercases_and_segments_words() -> None:
+def test_bm25_gets_same_lowercased_segmented_text_for_documents_and_queries() -> None:
     embedder = make_embedder()
-    embedder.embed_dense([QUESTION])
-    prepared = embedder.dense_model.seen[0]
+    embedder.embed_batch([QUESTION])
+    embedder.embed_sparse_query([QUESTION])
+    assert embedder.sparse_model.docs == embedder.sparse_model.queries
+    prepared = embedder.sparse_model.docs[0]
     assert prepared == prepared.lower()
     assert "công_an" in prepared
+
+
+def test_embed_batch_counts_dense_tokens_and_truncated() -> None:
+    """FakeDense đếm token = số từ, max_seq_length = 256: một văn bản 300 từ bị cắt."""
+    embedder = make_embedder()
+    counts: Dict[str, int] = {}
+    embedder.embed_batch(["a b c", " ".join(["x"] * 300)], counts=counts)
+    embedder.embed_batch(["d e"], counts=counts)
+    assert counts == {"dense_tokens": 3 + 300 + 2, "dense_truncated": 1}
 
 
 def test_bm25_is_created_without_english_stemmer() -> None:
@@ -95,7 +103,7 @@ def test_bm25_is_created_without_english_stemmer() -> None:
 
 
 if __name__ == "__main__":
-    test_documents_and_queries_get_same_preprocessing()
-    test_preprocessing_lowercases_and_segments_words()
+    test_dense_gets_raw_text_on_document_and_query_paths()
+    test_bm25_gets_same_lowercased_segmented_text_for_documents_and_queries()
     test_bm25_is_created_without_english_stemmer()
     print("✓ test_text_prepare passed")

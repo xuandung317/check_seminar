@@ -1,0 +1,21 @@
+# Knowledge base kb_v3: cây Điều → Khoản → Điểm từ legal_corpus.json
+kb:
+  kb_version: kb_v3
+  source_json: data/legal_corpus.json
+  legend_csv: data/legal_corpus_legend.csv
+  header_fields: [law_id, article_title] # dòng đầu của search text V2
+index:
+  source: kb
+  collection_name: vietnamese_legal_kb_v3
+  batch_size: 1024 # số chunk mỗi lần embed + upsert
+  seed: 42 # chọn mẫu cho --sample
+
+embedding:
+  dense_model_name: BAAI/bge-m3
+  dense_model_revision: 5617a9f61b028005a4858fdac845db406aefb181 # HF, lastModified 2024-07-03
+  dense_dim: 1024
+  dense_max_length: 8192
+  dense_batch_size: 64 # TODO: chốt sau lần chạy --sample
+  dense_batch_syllables: 16384 # trần (số batch dense × số âm tiết dài nhất); TODO: chốt sau --sample
+  use_fp16: true
+  sparse_model_name: Qdrant/bm25

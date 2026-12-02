@@ -32,8 +32,10 @@ class IngestionConfig:
     wait_upsert: bool = True                     # True: Qdrant xác nhận trước khi ghi checkpoint – tránh mất data khi resume
 
     # Embedding models
-    dense_model_name: str = "bkai-foundation-models/vietnamese-bi-encoder"
-    dense_dim: int = 768
+    dense_model_name: str = "BAAI/bge-m3"          # dense nhận văn bản gốc; chỉ BM25 được lowercase + pyvi
+    dense_dim: int = 1024
+    dense_model_revision: Optional[str] = "5617a9f61b028005a4858fdac845db406aefb181"  # commit HF đã ghim
+    dense_max_length: Optional[int] = 8192         # None = giữ max_seq_length mặc định của model
     dense_batch_size: int = int(os.getenv("DENSE_BATCH_SIZE", "256"))  # Tối ưu cho 16GB VRAM của T4
     device: Optional[str] = os.getenv("DEVICE", None)                  # None for auto-detect (cuda, mps, cpu)
     use_fp16: bool = True                                              # Bật FP16 khi chạy trên CUDA
