@@ -15,18 +15,18 @@ class QdrantManager:
         self.client = self._init_client()
 
     def _init_client(self) -> QdrantClient:
-        """Initialize Qdrant client based on URL or local disk storage path."""
-        if self.config.qdrant_url:
-            logger.info(f"Connecting to remote Qdrant server at: {self.config.qdrant_url}")
+        """Initialize Qdrant client: server (QDRANT_URL) or local disk storage (QDRANT_STORAGE_PATH)."""
+        location = self.config.qdrant_location()  # thiếu cả hai → RuntimeError
+        if "url" in location:
+            logger.info(f"Connecting to remote Qdrant server at: {location['url']}")
             return QdrantClient(
-                url=self.config.qdrant_url,
+                url=location["url"],
                 api_key=self.config.qdrant_api_key,
                 prefer_grpc=self.config.prefer_grpc,  # mặc định False = REST (xem config.py)
-                timeout=60.0,        
+                timeout=60.0,
             )
-        else:
-            logger.info(f"Connecting to local Qdrant storage at: {self.config.qdrant_storage_path}")
-            return QdrantClient(path=self.config.qdrant_storage_path)
+        logger.info(f"Connecting to local Qdrant storage at: {location['path']}")
+        return QdrantClient(path=location["path"])
 
     def init_collection(self, recreate: bool = False) -> None:
         """Create or ensure existence of collection with optimized dense & sparse index settings."""

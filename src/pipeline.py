@@ -15,7 +15,7 @@ from src.generation import (
     create_generation_engine,
 )
 from src.guardrails import simple_guardrail_check
-from src.retrieval.config import RetrievalConfig
+from src.retrieval.config import load_retrieval_config
 from src.retrieval.pipeline import LegalRetrievalPipeline
 from src.utils.monitor import HardwareMonitor
 
@@ -71,17 +71,8 @@ class ParetoRAGPipeline:
         self.experiment_name = self.raw_config.get("experiment_name", "baseline_v2")
 
         # 1. Initialize Retrieval
-        ret_cfg_dict = self.raw_config.get("retrieval", {})
-        ret_cfg = RetrievalConfig(
-            collection_name=ret_cfg_dict.get("collection_name", "vietnamese_legal_knowledge"),
-            top_k_chunks=ret_cfg_dict.get("top_k_chunks", 40),
-            top_k_articles=ret_cfg_dict.get("top_k_articles", 3),
-            fusion_mode=ret_cfg_dict.get("fusion_mode", "rrf"),
-            aggregation_strategy=ret_cfg_dict.get("aggregation_strategy", "max"),
-            enable_reranker=ret_cfg_dict.get("enable_reranker", False),
-            reranker_model_name=ret_cfg_dict.get("reranker_model_name", "BAAI/bge-reranker-base"),
-        )
-        self.retrieval_pipeline = LegalRetrievalPipeline(ret_cfg)
+        ret_cfg, ing_cfg, _ = load_retrieval_config(Path(config_path))
+        self.retrieval_pipeline = LegalRetrievalPipeline(ret_cfg, ing_cfg)
 
         # 2. Initialize Generation Config & Engine
         gen_cfg = GenerationConfig.from_yaml(config_path)

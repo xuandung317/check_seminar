@@ -57,11 +57,11 @@ Lớp `ChunkToArticleAggregator` giải quyết bằng cách:
 
 ### 2.2. Tìm kiếm Lai với Qdrant RRF (Reciprocal Rank Fusion)
 Câu hỏi pháp luật thường kết hợp cả ngữ cảnh tự nhiên (*"bị bắn tốc độ xe máy"*) và từ khóa hành chính quy chuẩn (*"Nghị định 100", "Điều 6"*).
-Hệ thống sử dụng API `models.FusionQuery(fusion=models.Fusion.RRF)` của Qdrant:
+Hệ thống sử dụng API `models.RrfQuery(rrf=models.Rrf(k=rrf_k))` của Qdrant (`rrf_k` lấy từ YAML; trước đây `FusionQuery` dùng k mặc định của Qdrant, không phải 60):
 - Truy xuất danh sách xếp hạng từ Dense Vector.
 - Truy xuất danh sách xếp hạng từ Sparse Vector.
 - Hợp nhất điểm số theo công thức RRF chuẩn:
-  $$RRF(d) = \sum_{m \in \{\text{dense}, \text{sparse}\}} \frac{1}{k + r_m(d)} \quad (k=60)$$
+  $$RRF(d) = \sum_{m \in \{\text{dense}, \text{sparse}\}} \frac{1}{k + r_m(d)} \quad (k = \texttt{rrf\_k})$$
 
 ### 2.3. Tái Xếp hạng với Cross-Encoder (Reranker)
 Mô hình Cross-Encoder (mặc định: `BAAI/bge-reranker-v2-m3`) nhận trực tiếp cặp `(câu hỏi, tiêu đề điều luật + nội dung chứng cứ)` để tính ma trận chú ý (cross-attention) toàn diện giữa từng từ của câu hỏi và điều luật.
@@ -73,20 +73,20 @@ Mô hình Cross-Encoder (mặc định: `BAAI/bge-reranker-v2-m3`) nhận trực
 ## 3. Data Contracts & Schemas (`schemas.py`)
 
 ### 3.1. `RetrievedChunk`
+Dùng lại cấu trúc chunk của knowledge base (`src/kb/schemas.py::KBChunk`), chỉ thêm điểm xếp hạng.
+Payload trong Qdrant thiếu trường nào (ví dụ payload của index v2 cũ) thì `search_chunks` báo `pydantic.ValidationError`,
+không gán giá trị mặc định.
 ```python
-class RetrievedChunk(BaseModel):
-    point_id: str           # ID vector point trên Qdrant
-    law_id: str             # Mã văn bản (e.g. "01/2009/tt-bnn")
-    article_id: str         # Số điều (e.g. "9")
-    article_title: str      # Tiêu đề điều
-    clause_id: int          # Khoản
-    point_id_num: int       # Điểm
-    sentence_id: int        # Câu
-    year: int               # Năm ban hành
-    doc_type: str           # Loại văn bản
-    dept: List[str]         # Cơ quan ban hành
-    chunk_content: str      # Đoạn văn bản chứng cứ
-    score: float            # Điểm tương đồng
+class RetrievedChunk(KBChunk):
+    score: float            # Điểm RRF
+# Trường lấy từ KBChunk:
+#   chunk_id        "{law_id}::d{Điều}[::k{Khoản}][::p{Điểm}]"
+#   kind            "article_lead" | "clause" | "point"
+#   law_id, article_id, article_title
+#   clause_no       số Khoản (None với câu dẫn Điều)
+#   point_label     chữ cái của Điểm: "a", "b", … (None nếu không phải Điểm)
+#   parent_id       chunk cha (Khoản chứa Điểm, hoặc câu dẫn Điều)
+#   order, article_n_chunks, text (nguyên văn), year, doc_type, dept
 ```
 
 ### 3.2. `RetrievedArticle`
@@ -97,7 +97,7 @@ class RetrievedArticle(BaseModel):
     article_title: str      # Tiêu đề điều
     score: float            # Điểm sau tổng hợp / rerank
     year: int
-    doc_type: str
+    doc_type: Optional[str]
     dept: List[str]
     evidence_chunks: List[RetrievedChunk]  # Các khoản/điểm chứng cứ
 
@@ -112,73 +112,81 @@ class RetrievalResult(BaseModel):
     query: str
     total_chunks_retrieved: int
     articles: List[RetrievedArticle]
-    latency_ms: float       # Thời gian xử lý tính bằng mili-giây
+    latency_ms: float       # Tổng thời gian search (ms)
+    embedding_ms: float     # Mã hoá câu hỏi (dense + sparse), gồm cả thời gian chờ khoá bộ mã hoá
+    qdrant_ms: float        # Lời gọi query_points (gồm RRF)
+    aggregation_ms: float   # Gom chunk thành Điều
 ```
 
 ---
 
-## 4. Bộ Công cụ Đánh giá Benchmark (`evaluator.py`)
+## 4. Tham số (`configs/e0_retrieval_kb_v3.yaml`)
 
-Bộ đánh giá đọc dữ liệu từ `data/train_question_answer.json` (3,196 câu hỏi có gán nhãn ground-truth) và tính toán các chỉ số:
+Mọi tham số đọc bằng `load_retrieval_config(path)`; không còn giá trị mặc định trong code cho sáu trường chính.
+- `index_config`: file config của index (`configs/kb_v3.yaml`). Collection, model mã hoá (bge-m3, revision ghim),
+  địa chỉ Qdrant đều lấy từ đây, để câu hỏi được mã hoá đúng như lúc nạp.
+- `retrieval:` `top_k_chunks`, `top_k_articles`, `fusion_mode`, `rrf_k` (gửi thật tới Qdrant qua `RrfQuery`),
+  `aggregation_strategy` (`max` | `top2_avg` | `density_weighted`, giá trị khác → lỗi), `enable_reranker`.
+- `eval:` bộ câu hỏi, các k, số lần lấy mẫu lại, seed.
 
-| Chỉ số | Ý nghĩa | Công thức |
-| :--- | :--- | :--- |
-| **Recall@K** | Tỉ lệ tìm thấy đúng điều luật trong Top-K | $\frac{|\text{Retrieved@K} \cap \text{Relevant}|}{|\text{Relevant}|}$ |
-| **MRR** | Vị trí xuất hiện trung bình của điều luật đúng | $\frac{1}{|Q|} \sum_{i=1}^{|Q|} \frac{1}{\text{rank}_i}$ |
-| **F2-Score** | Điểm cân bằng ưu tiên Recall gấp 2 lần Precision | $\frac{5 \cdot P \cdot R}{4P + R}$ |
-| **Avg Latency** | Thời gian phản hồi trung bình mỗi câu hỏi | Tính bằng mili-giây (ms) |
+Khoá lạ hoặc thiếu trong `retrieval:` → `TypeError`; file không tồn tại → `FileNotFoundError`.
+Reranker nạp hoặc chạy lỗi → báo lỗi (không bỏ qua bước xếp lại).
 
 ---
 
-## 5. Hướng dẫn Vận hành CLI (`cli.py`)
+## 5. Đánh giá chất lượng (`evaluator.py`)
+
+Bộ câu hỏi: `script/golden_qa_benchmark_500.json` (500 câu). Câu không có điều đúng → lỗi; retrieval lỗi → lỗi
+(không tính là "không tìm thấy"). Mẫu số của mọi metric là số câu đã đánh giá.
+
+| Chỉ số | Ý nghĩa |
+| :--- | :--- |
+| **Recall@k** | Trung bình theo câu của (số điều đúng nằm trong top-k / số điều đúng của câu) |
+| **MRR** | Trung bình theo câu của 1 / vị trí điều đúng đầu tiên; không tìm thấy → 0 |
+
+Mỗi số kèm khoảng tin cậy 95%: lấy mẫu lại các câu có hoàn lại `n_resamples` lần (seed trong YAML),
+lấy phân vị 2,5% và 97,5%. Độ trễ không đo ở đây.
+
+Kết quả ghi vào thư mục mới `results/<run-id>/`:
+- `retrieval_eval.jsonl`: mỗi câu một dòng (`id`, `gt`, `retrieved`, `gt_found_at`), để so từng câu giữa các cấu hình;
+- `summary.json`: Recall@k, MRR, khoảng tin cậy;
+- `run_meta.json`: `git_commit`, `config_file`, config đã đọc, tham số thực dùng, `n_questions`.
+
+---
+
+## 6. Hướng dẫn Vận hành CLI (`cli.py`)
 
 ```bash
-# 1. Kích hoạt môi trường
-source .venv/bin/activate
+# Tìm kiếm điều luật từ câu hỏi tự nhiên
+PYTHONPATH=. python -m src.retrieval.cli search --config configs/e0_retrieval_kb_v3.yaml \
+  --query "Quy định về tuần tra canh gác bảo vệ đê điều trong mùa lũ"
 
-# 2. Tìm kiếm điều luật từ câu hỏi tự nhiên
-PYTHONPATH=. python -m src.retrieval.cli search \
-  --query "Quy định về tuần tra canh gác bảo vệ đê điều trong mùa lũ" \
-  --top-k 5
+# Đánh giá Recall@k, MRR (chạy trên Kaggle với code đã commit)
+PYTHONPATH=. python -m src.retrieval.cli benchmark --config configs/e0_retrieval_kb_v3.yaml \
+  --out results/<ngày>_E0_retrieval-quality_kb-v3_r1/
 
-# 3. Tìm kiếm với chiến lược gom nhóm density_weighted
-PYTHONPATH=. python -m src.retrieval.cli search \
-  --query "Nồng độ cồn vượt quá mức quy định bị phạt bao nhiêu" \
-  --strategy density_weighted
-
-# 4. Chạy benchmark đánh giá trên 50 câu hỏi tập train
-PYTHONPATH=. python -m src.retrieval.cli benchmark --num-queries 50 --top-k 10
-
-# 5. Sinh file nộp bài cho tập 511 câu hỏi Public Test
-PYTHONPATH=. python -m src.retrieval.cli submit \
-  --output public_test_submission.json \
-  --top-k 5
+# Sinh file nộp bài cho tập Public Test
+PYTHONPATH=. python -m src.retrieval.cli submit --config configs/e0_retrieval_kb_v3.yaml \
+  --output public_test_submission.json --top-k 5
 ```
 
 ---
 
-## 6. Hướng dẫn Tích hợp trong Mã nguồn Python
+## 7. Hướng dẫn Tích hợp trong Mã nguồn Python
 
 ```python
-from src.retrieval.config import RetrievalConfig
+from pathlib import Path
+from src.retrieval.config import load_retrieval_config
 from src.retrieval.pipeline import LegalRetrievalPipeline
 
-# Khởi tạo pipeline
-config = RetrievalConfig(
-    top_k_chunks=40,
-    top_k_articles=5,
-    aggregation_strategy="max",
-    enable_reranker=False,
-)
-pipeline = LegalRetrievalPipeline(config)
+ret_cfg, ing_cfg, _ = load_retrieval_config(Path("configs/e0_retrieval_kb_v3.yaml"))
+pipeline = LegalRetrievalPipeline(ret_cfg, ing_cfg)
 
-# Thực thi tìm kiếm
-query = "Công an xã xử phạt lỗi không mang bằng lái xe có đúng không?"
-result = pipeline.search(query, top_k=3)
-
-print(f"Độ trễ: {result.latency_ms} ms")
+result = pipeline.search("Công an xã xử phạt lỗi không mang bằng lái xe có đúng không?")
+print(f"Độ trễ: {result.latency_ms} ms (Qdrant {result.qdrant_ms} ms)")
 for idx, art in enumerate(result.articles, start=1):
     print(f"#{idx} [{art.law_id} Điều {art.article_id}] {art.article_title} (Score: {art.score})")
     if art.evidence_chunks:
-        print(f"    Chứng cứ: {art.evidence_chunks[0].chunk_content[:100]}...")
+        c = art.evidence_chunks[0]
+        print(f"    Chứng cứ: [Khoản {c.clause_no} - Điểm {c.point_label}] {c.text[:100]}...")
 ```

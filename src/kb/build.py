@@ -1,10 +1,11 @@
 """Dựng knowledge base trong RAM từ `legal_corpus.json`: đọc dữ liệu → tách chunk → kiểm tra bất biến."""
 from __future__ import annotations
 
+import ast
+import csv
 import json
 from pathlib import Path
 
-from src.ingestion.preprocessor import load_legend_metadata
 from src.kb.config import KBConfig
 from src.kb.parser import parse_article
 from src.kb.schemas import KBChunk, KBError, LawMeta
@@ -20,12 +21,25 @@ def load_corpus(path: Path) -> list[dict]:
 
 
 def load_legend(path: Path) -> dict[str, LawMeta]:
-    """Đọc legend; `doc_type` ghi `<unk>` (hoặc rỗng) thành `None`."""
-    raw = load_legend_metadata(str(path))
-    return {
-        title: LawMeta(year=m.year, doc_type=None if m.doc_type in ("", "<unk>") else m.doc_type, dept=m.dept)
-        for title, m in raw.items()
-    }
+    """Đọc `legal_corpus_legend.csv` → {law_id: LawMeta}.
+
+    Cột dùng: `title` (= law_id), `year`, `doc_type` (`<unk>` hoặc rỗng → `None`), `dept` (list Python dạng chuỗi,
+    rỗng → []). Dòng thiếu `title`, `year` không phải số hoặc `dept` không đọc được → `KBError`.
+    """
+    legend: dict[str, LawMeta] = {}
+    with open(path, encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            title, year, raw_dept = row["title"].strip(), row["year"].strip(), row["dept"].strip()
+            if not title or not year.isdigit():
+                raise KBError(f"{path}: dòng legend sai (title='{title}', year='{year}')")
+            try:
+                dept = ast.literal_eval(raw_dept) if raw_dept else []
+            except (ValueError, SyntaxError) as e:
+                raise KBError(f"{path}: {title}: cột dept không đọc được: {raw_dept!r}") from e
+            doc_type = row["doc_type"].strip()
+            legend[title] = LawMeta(year=int(year), doc_type=None if doc_type in ("", "<unk>") else doc_type,
+                                    dept=[str(d).strip() for d in dept if d])
+    return legend
 
 
 def _article_sort_key(law_id: str, article_id: str) -> tuple[str, int]:

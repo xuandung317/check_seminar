@@ -10,7 +10,8 @@ import pytest
 from src.ingestion import kb_ingest
 import dataclasses
 
-from src.ingestion.config import BASE_DIR, IngestionConfig
+from src.ingestion.config import BASE_DIR
+from tests.helpers import make_ing_cfg
 from src.ingestion.kb_ingest import build_manifest, build_search_text, index_chunks, point_uuid, select_sample
 from src.ingestion.qdrant_manager import QdrantManager
 from src.kb.parser import parse_article
@@ -54,8 +55,8 @@ def _chunks():
 
 
 def _qdrant(tmp_path: Path) -> QdrantManager:
-    cfg = IngestionConfig(qdrant_url=None, qdrant_storage_path=str(tmp_path / "qdrant"), collection_name="kb_test",
-                          dense_dim=4, batch_size=2, dense_batch_size=64)
+    cfg = make_ing_cfg(qdrant_storage_path=str(tmp_path / "qdrant"), collection_name="kb_test",
+                       dense_dim=4, batch_size=2, dense_batch_size=64)
     return QdrantManager(cfg)
 
 
@@ -132,7 +133,7 @@ def test_select_sample_is_seeded_and_keeps_longest() -> None:
 
 def test_manifest_has_exactly_slim_fields() -> None:
     result = {"points_count": 5, "counts": {"dense_truncated": 0}}
-    ing_cfg = IngestionConfig(qdrant_api_key="bi-mat", collection_name="kb_test")
+    ing_cfg = make_ing_cfg(qdrant_api_key="bi-mat", collection_name="kb_test")
     manifest = build_manifest(REPO / "configs" / "kb_v3.yaml", ing_cfg, False, 5, result)
     assert set(manifest) == {"config_file", "config", "ingestion_config", "sample",
                              "n_chunks", "points_count", "dense_truncated"}
@@ -144,9 +145,9 @@ def test_manifest_has_exactly_slim_fields() -> None:
 
 def test_storage_in_repo_qdrant_storage_is_refused(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="QDRANT_STORAGE_PATH"):
-        kb_ingest.check_storage_path(IngestionConfig(qdrant_url=None, qdrant_storage_path=str(BASE_DIR / "qdrant_storage")))
-    kb_ingest.check_storage_path(IngestionConfig(qdrant_url=None, qdrant_storage_path=str(tmp_path / "q")))
-    kb_ingest.check_storage_path(IngestionConfig(qdrant_url="http://localhost:6333",
+        kb_ingest.check_storage_path(make_ing_cfg(qdrant_storage_path=str(BASE_DIR / "qdrant_storage")))
+    kb_ingest.check_storage_path(make_ing_cfg(qdrant_storage_path=str(tmp_path / "q")))
+    kb_ingest.check_storage_path(make_ing_cfg(qdrant_url="http://localhost:6333",
                                                  qdrant_storage_path=str(BASE_DIR / "qdrant_storage")))
 
 

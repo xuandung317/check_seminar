@@ -9,6 +9,10 @@ index:
   collection_name: vietnamese_legal_kb_v3
   batch_size: 1024 # số chunk mỗi lần embed + upsert
   seed: 42 # chọn mẫu cho --sample
+  hnsw_m: 16
+  hnsw_ef_construct: 128
+  on_disk_vectors: true # vector nằm trên đĩa; xem lại khi đo tải
+  on_disk_payload: true
 
 embedding:
   dense_model_name: BAAI/bge-m3

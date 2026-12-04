@@ -542,7 +542,7 @@ def run_full_benchmark(
                 "hoặc đảm bảo đã khởi tạo biến `pipeline` ở cell trước."
             )
 
-    if not retrieval_lock_enabled and not pipeline.retrieval_pipeline.retriever.config.qdrant_url:
+    if not retrieval_lock_enabled and not pipeline.retrieval_pipeline.retriever.ing_cfg.qdrant_url:
         raise RuntimeError("LOCK OFF yêu cầu Qdrant Server/Remote; pipeline hiện đang dùng Qdrant Local.")
     _require_loaded_model(pipeline.generation_engine)
     _require_cuda_embedder(pipeline)

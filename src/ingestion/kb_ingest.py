@@ -22,7 +22,6 @@ from qdrant_client.http import models
 
 from src.ingestion.config import BASE_DIR, IngestionConfig
 from src.ingestion.embedder import HybridEmbedder
-from src.ingestion.pipeline import log_stage_times
 from src.ingestion.qdrant_manager import QdrantManager
 from src.kb.build import build_kb
 from src.kb.config import KBConfig, load_kb_config
@@ -44,16 +43,17 @@ class Embedder(Protocol):
 
 
 def load_index_config(path: Path) -> tuple[KBConfig, IngestionConfig, dict[str, int]]:
-    """Đọc `kb:`, `index:`, `embedding:`. Thiếu khoá → `KeyError`; khoá lạ trong `embedding:` → `TypeError`.
+    """Đọc `kb:`, `index:`, `embedding:`.
 
-    Trả về (cấu hình KB, cấu hình embed/Qdrant, `{"seed", "dense_batch_syllables"}`).
+    `index:` (trừ `source`, `seed`) và `embedding:` (trừ `dense_batch_syllables`) đi thẳng vào `IngestionConfig`:
+    khoá lạ hoặc thiếu trường bắt buộc → `TypeError`; thiếu `seed`/`dense_batch_syllables` → `KeyError`.
+    Trả về (cấu hình KB, cấu hình index, `{"seed", "dense_batch_syllables"}`).
     """
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    index, embedding = data["index"], dict(data["embedding"])
-    run = {"seed": int(index["seed"]), "dense_batch_syllables": int(embedding.pop("dense_batch_syllables"))}
-    ing_cfg = IngestionConfig(**embedding, collection_name=index["collection_name"],
-                              batch_size=int(index["batch_size"]))
-    return load_kb_config(path), ing_cfg, run
+    index, embedding = dict(data["index"]), dict(data["embedding"])
+    index.pop("source", None)
+    run = {"seed": int(index.pop("seed")), "dense_batch_syllables": int(embedding.pop("dense_batch_syllables"))}
+    return load_kb_config(path), IngestionConfig(**index, **embedding), run
 
 
 def build_search_text(chunk: KBChunk, by_id: dict[str, KBChunk], header_fields: list[str]) -> str:
@@ -129,6 +129,21 @@ def index_chunks(chunks: list[KBChunk], texts: list[str], kb_version: str, embed
             "timings": timings, "elapsed_s": time.perf_counter() - t_start}
 
 
+def log_stage_times(timings: dict[str, float], elapsed: float) -> None:
+    """Log số giây và % theo từng chặng (embed, upsert…).
+
+    Mẫu số: `elapsed`, wall-clock của vòng embed + upsert trong `index_chunks` (không gồm nạp model, tạo collection).
+    "other" = elapsed − tổng các chặng.
+    """
+    if elapsed <= 0:
+        return
+    logger.info("Stage times (seconds, % of total):")
+    for stage, seconds in timings.items():
+        logger.info(f"  {stage:<17}: {seconds:9.1f}s  {100 * seconds / elapsed:5.1f}%")
+    other = elapsed - sum(timings.values())
+    logger.info(f"  {'other':<17}: {other:9.1f}s  {100 * other / elapsed:5.1f}%")
+
+
 def _log_run_stats(result: dict[str, Any], n_chunks: int) -> None:
     """Số đo chỉ dùng để chốt batch size (không ghi vào manifest): token/âm tiết, tốc độ, chặng, VRAM."""
     tokens = result["counts"].get("dense_tokens", 0)
@@ -142,8 +157,9 @@ def _log_run_stats(result: dict[str, Any], n_chunks: int) -> None:
 
 
 def check_storage_path(cfg: IngestionConfig) -> None:
-    """Dừng nếu Qdrant cục bộ trỏ vào `<repo>/qdrant_storage` (index cũ, không được sửa/xoá)."""
-    if cfg.qdrant_url is None and Path(cfg.qdrant_storage_path).resolve() == (BASE_DIR / "qdrant_storage").resolve():
+    """Dừng nếu chưa chỉ định Qdrant, hoặc Qdrant cục bộ trỏ vào `<repo>/qdrant_storage` (index cũ, không được sửa/xoá)."""
+    location = cfg.qdrant_location()
+    if "path" in location and Path(location["path"]).resolve() == (BASE_DIR / "qdrant_storage").resolve():
         raise RuntimeError(f"Không ghi vào {BASE_DIR / 'qdrant_storage'}; đặt QDRANT_STORAGE_PATH hoặc QDRANT_URL")
 
 

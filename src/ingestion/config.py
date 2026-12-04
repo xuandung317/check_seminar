@@ -5,44 +5,52 @@ from typing import Optional
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-# Detect Kaggle environment automatically
-IS_KAGGLE = Path("/kaggle/working").exists()
-DEFAULT_STORAGE_PATH = str(Path("/kaggle/working/qdrant_storage") if IS_KAGGLE else (BASE_DIR / "qdrant_storage"))
 
 @dataclass
 class IngestionConfig:
-    # Data paths
-    corpus_csv_path: str = os.getenv("CORPUS_CSV_PATH", str(BASE_DIR / "data" / "legal_corpus_merged_u256.csv"))
-    legend_csv_path: str = os.getenv("LEGEND_CSV_PATH", str(BASE_DIR / "data" / "legal_corpus_legend.csv"))
-    stopwords_path: str = str(BASE_DIR / "data" / "stopwords.txt")
-    checkpoint_path: str = str(BASE_DIR / ".ingestion_checkpoint.json")
-    failed_batches_path: str = str(BASE_DIR / "failed_batches.jsonl")
+    """Cấu hình index: model mã hoá, collection, tham số HNSW, kết nối Qdrant.
 
-    # Qdrant configuration
-    collection_name: str = "vietnamese_legal_knowledge_v2"
-    qdrant_url: Optional[str] = os.getenv("QDRANT_URL", None)  # e.g. "http://localhost:6333"
-    qdrant_api_key: Optional[str] = os.getenv("QDRANT_API_KEY", None)
-    qdrant_storage_path: Optional[str] = os.getenv("QDRANT_STORAGE_PATH", DEFAULT_STORAGE_PATH)  # Local disk storage mode
-    prefer_grpc: bool = False                    # False = REST. gRPC (cổng 6334) chưa kiểm trên Kaggle
-    on_disk_vectors: bool = True
-    on_disk_payload: bool = True
-    hnsw_m: int = 16
-    hnsw_ef_construct: int = 128
-    disable_indexing_during_ingest: bool = True  # Tạm tắt HNSW lúc nạp, build 1 lần khi xong
-    wait_upsert: bool = True                     # True: Qdrant xác nhận trước khi ghi checkpoint – tránh mất data khi resume
+    Dùng cho cả lúc nạp (`kb_ingest`) lẫn lúc truy vấn (retrieval mã hoá câu hỏi và kết nối Qdrant).
+    Các trường quyết định vector và index không có giá trị mặc định: đọc từ YAML (`configs/kb_v3.yaml`)
+    qua `kb_ingest.load_index_config`. Kết nối Qdrant lấy từ biến môi trường vì riêng từng máy (API key là bí mật).
+    """
 
-    # Embedding models
-    dense_model_name: str = "BAAI/bge-m3"          # dense nhận văn bản gốc; chỉ BM25 được lowercase + pyvi
-    dense_dim: int = 1024
-    dense_model_revision: Optional[str] = "5617a9f61b028005a4858fdac845db406aefb181"  # commit HF đã ghim
-    dense_max_length: Optional[int] = 8192         # None = giữ max_seq_length mặc định của model
-    dense_batch_size: int = int(os.getenv("DENSE_BATCH_SIZE", "256"))  # Tối ưu cho 16GB VRAM của T4
-    device: Optional[str] = os.getenv("DEVICE", None)                  # None for auto-detect (cuda, mps, cpu)
-    use_fp16: bool = True                                              # Bật FP16 khi chạy trên CUDA
+    # Quyết định vector và index (bắt buộc, từ YAML)
+    collection_name: str
+    dense_model_name: str                 # dense nhận văn bản gốc; chỉ BM25 được lowercase + pyvi
+    dense_model_revision: str             # commit HF đã ghim
+    dense_dim: int
+    dense_max_length: int
+    dense_batch_size: int
+    use_fp16: bool                        # chỉ có tác dụng khi chạy trên CUDA
+    sparse_model_name: str                # FastEmbed BM25
+    batch_size: int                       # số chunk mỗi lần embed + upsert
+    hnsw_m: int
+    hnsw_ef_construct: int
+    on_disk_vectors: bool
+    on_disk_payload: bool
+
+    # Kết nối Qdrant (biến môi trường): có QDRANT_URL → server; không có → chạy trong process tại QDRANT_STORAGE_PATH
+    qdrant_url: Optional[str] = field(default_factory=lambda: os.getenv("QDRANT_URL"))
+    qdrant_api_key: Optional[str] = field(default_factory=lambda: os.getenv("QDRANT_API_KEY"))
+    qdrant_storage_path: Optional[str] = field(default_factory=lambda: os.getenv("QDRANT_STORAGE_PATH"))
+    prefer_grpc: bool = False             # False = REST. gRPC (cổng 6334) chưa kiểm trên Kaggle
+
+    # Vận hành (không ảnh hưởng kết quả)
+    device: Optional[str] = None          # None = tự dò (cuda, mps, cpu); thiết bị thực tế được ghi khi chạy
     use_sparse: bool = True
-    sparse_model_name: str = "Qdrant/bm25"                             # FastEmbed BM25 model
-
-    # Ingestion tuning
-    batch_size: int = int(os.getenv("BATCH_SIZE", "1024"))             # Số chunk mỗi batch embed + upsert
+    disable_indexing_during_ingest: bool = True  # tạm tắt HNSW lúc nạp, dựng một lần khi xong
+    wait_upsert: bool = True                     # Qdrant xác nhận từng lần upsert
     max_retries: int = 3
     retry_delay_seconds: float = 2.0
+
+    def qdrant_location(self) -> dict[str, str]:
+        """Tham số kết nối cho QdrantClient: `{"url": ...}` hoặc `{"path": ...}`.
+
+        Thiếu cả QDRANT_URL lẫn QDRANT_STORAGE_PATH → `RuntimeError` (không tự đoán đường dẫn).
+        """
+        if self.qdrant_url:
+            return {"url": self.qdrant_url}
+        if self.qdrant_storage_path:
+            return {"path": self.qdrant_storage_path}
+        raise RuntimeError("Chưa chỉ định Qdrant: đặt QDRANT_URL (server) hoặc QDRANT_STORAGE_PATH (chạy trong process)")

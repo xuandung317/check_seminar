@@ -1,44 +1,29 @@
 from src.retrieval.aggregator import ChunkToArticleAggregator
 from src.retrieval.reranker import CrossEncoderReranker
 from src.retrieval.schemas import (
-    BenchmarkMetrics,
     RetrievedArticle,
     RetrievedChunk,
     RetrievalResult,
 )
 
+LAW = "100/2019/nđ-cp"
+
+
+def _chunk(article_id: str, clause_no: int, score: float, text: str) -> RetrievedChunk:
+    """Chunk Khoản theo cấu trúc kb_v3."""
+    return RetrievedChunk(
+        chunk_id=f"{LAW}::d{article_id}::k{clause_no}", kind="clause", law_id=LAW, article_id=article_id,
+        article_title=f"Điều {article_id}.", clause_no=clause_no, point_label=None,
+        parent_id=f"{LAW}::d{article_id}", order=clause_no, article_n_chunks=3, text=text,
+        year=2019, doc_type="Nghị định", dept=["Chính phủ"], score=score,
+    )
+
+
 def create_sample_chunks():
     return [
-        RetrievedChunk(
-            point_id="p1",
-            law_id="100/2019/nđ-cp",
-            article_id="5",
-            article_title="Điều 5. Xử phạt xe ô tô",
-            clause_id=1,
-            point_id_num=1,
-            score=0.85,
-            chunk_content="Phạt tiền từ 200.000 đến 400.000",
-        ),
-        RetrievedChunk(
-            point_id="p2",
-            law_id="100/2019/nđ-cp",
-            article_id="5",
-            article_title="Điều 5. Xử phạt xe ô tô",
-            clause_id=2,
-            point_id_num=1,
-            score=0.90,
-            chunk_content="Phạt tiền từ 400.000 đến 600.000",
-        ),
-        RetrievedChunk(
-            point_id="p3",
-            law_id="100/2019/nđ-cp",
-            article_id="6",
-            article_title="Điều 6. Xử phạt xe mô tô",
-            clause_id=1,
-            point_id_num=1,
-            score=0.75,
-            chunk_content="Phạt tiền đối với xe mô tô",
-        ),
+        _chunk("5", 1, 0.85, "Phạt tiền từ 200.000 đến 400.000"),
+        _chunk("5", 2, 0.90, "Phạt tiền từ 400.000 đến 600.000"),
+        _chunk("6", 1, 0.75, "Phạt tiền đối với xe mô tô"),
     ]
 
 def test_aggregator_max_strategy():
@@ -101,6 +86,9 @@ def test_schemas_serialization():
         total_chunks_retrieved=10,
         articles=[art],
         latency_ms=45.2,
+        embedding_ms=10.0,
+        qdrant_ms=30.0,
+        aggregation_ms=0.5,
     )
     json_str = res.model_dump_json()
     assert "47/2011/tt-bca" in json_str

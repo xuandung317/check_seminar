@@ -1,8 +1,8 @@
 import argparse
 import logging
-import sys
-from src.retrieval.config import RetrievalConfig
-from src.retrieval.evaluator import RetrievalEvaluator
+from pathlib import Path
+from src.retrieval import evaluator
+from src.retrieval.config import load_retrieval_config
 from src.retrieval.pipeline import LegalRetrievalPipeline
 from src.retrieval.submission import SubmissionGenerator
 
@@ -14,8 +14,9 @@ def setup_logging(verbose: bool = False):
         datefmt="%Y-%m-%d %H:%M:%S",
     )
 
-def handle_search(args, config: RetrievalConfig):
-    pipeline = LegalRetrievalPipeline(config)
+def handle_search(args):
+    ret_cfg, ing_cfg, _ = load_retrieval_config(args.config)
+    pipeline = LegalRetrievalPipeline(ret_cfg, ing_cfg)
     res = pipeline.search(args.query, top_k=args.top_k)
 
     print("\n" + "=" * 65)
@@ -36,35 +37,18 @@ def handle_search(args, config: RetrievalConfig):
         if art.evidence_chunks:
             best_chunk = art.evidence_chunks[0]
             loc = []
-            if best_chunk.clause_id > 0:
-                loc.append(f"Khoản {best_chunk.clause_id}")
-            if best_chunk.point_id_num > 0:
-                loc.append(f"Điểm {best_chunk.point_id_num}")
+            if best_chunk.clause_no is not None:
+                loc.append(f"Khoản {best_chunk.clause_no}")
+            if best_chunk.point_label is not None:
+                loc.append(f"Điểm {best_chunk.point_label}")
             loc_str = f"[{' - '.join(loc)}] " if loc else ""
-            content_snippet = best_chunk.chunk_content[:150].strip()
+            content_snippet = best_chunk.text[:150].strip()
             print(f"     Chứng cứ: {loc_str}{content_snippet}...")
     print("\n" + "=" * 65)
 
-def handle_benchmark(args, config: RetrievalConfig):
-    pipeline = LegalRetrievalPipeline(config)
-    evaluator = RetrievalEvaluator(pipeline, config)
-    metrics = evaluator.evaluate(limit=args.num_queries, top_k=args.top_k)
-
-    print("\n" + "=" * 55)
-    print("           RETRIEVAL BENCHMARK METRICS")
-    print("=" * 55)
-    print(f"Total Evaluated Queries : {metrics.total_queries:,}")
-    print(f"Recall@1                : {metrics.recall_at_1 * 100:.2f}%")
-    print(f"Recall@3                : {metrics.recall_at_3 * 100:.2f}%")
-    print(f"Recall@5                : {metrics.recall_at_5 * 100:.2f}%")
-    print(f"Recall@10               : {metrics.recall_at_10 * 100:.2f}%")
-    print(f"MRR (Mean Recip Rank)   : {metrics.mrr:.4f}")
-    print(f"F2-Score (Top-5)        : {metrics.f2_score:.4f}")
-    print(f"Average Latency         : {metrics.avg_latency_ms:.1f} ms/query")
-    print("=" * 55)
-
-def handle_submit(args, config: RetrievalConfig):
-    pipeline = LegalRetrievalPipeline(config)
+def handle_submit(args):
+    config, ing_cfg, _ = load_retrieval_config(args.config)
+    pipeline = LegalRetrievalPipeline(config, ing_cfg)
     generator = SubmissionGenerator(pipeline, config)
     generator.generate(
         output_path=args.output,
@@ -79,38 +63,31 @@ def main():
 
     # Command: search
     search_parser = subparsers.add_parser("search", help="Search legal articles for a given query")
+    search_parser.add_argument("--config", type=Path, required=True, help="YAML retrieval, ví dụ configs/e0_retrieval_kb_v3.yaml")
     search_parser.add_argument("--query", "-q", type=str, required=True, help="Legal question to search")
-    search_parser.add_argument("--top-k", type=int, default=5, help="Number of articles to return")
-    search_parser.add_argument("--strategy", type=str, default="max", choices=["max", "top2_avg", "density_weighted"], help="Aggregation strategy")
-    search_parser.add_argument("--rerank", action="store_true", help="Enable Cross-Encoder reranker")
+    search_parser.add_argument("--top-k", type=int, default=None, help="Number of articles to return (mặc định: top_k_articles trong YAML)")
 
     # Command: benchmark
-    bench_parser = subparsers.add_parser("benchmark", help="Run benchmark evaluation on train QA dataset")
-    bench_parser.add_argument("--num-queries", "-n", type=int, default=50, help="Number of queries to evaluate")
-    bench_parser.add_argument("--top-k", type=int, default=10, help="Max candidates per query")
-    bench_parser.add_argument("--rerank", action="store_true", help="Enable Cross-Encoder reranker")
+    bench_parser = subparsers.add_parser("benchmark", help="Đánh giá Recall@k và MRR theo mục eval: của YAML")
+    bench_parser.add_argument("--config", type=Path, required=True, help="YAML retrieval, ví dụ configs/e0_retrieval_kb_v3.yaml")
+    bench_parser.add_argument("--out", type=Path, required=True, help="Thư mục kết quả mới, ví dụ results/<run-id>")
 
     # Command: submit
     submit_parser = subparsers.add_parser("submit", help="Generate submission for public test dataset")
+    submit_parser.add_argument("--config", type=Path, required=True, help="YAML retrieval, ví dụ configs/e0_retrieval_kb_v3.yaml")
     submit_parser.add_argument("--output", "-o", type=str, default="public_test_submission.json", help="Output JSON path")
     submit_parser.add_argument("--top-k", type=int, default=5, help="Top articles to include per question")
     submit_parser.add_argument("--limit", type=int, default=None, help="Limit number of test items")
 
     args = parser.parse_args()
     setup_logging(args.verbose)
-    config = RetrievalConfig()
-
-    if hasattr(args, "strategy") and args.strategy:
-        config.aggregation_strategy = args.strategy
-    if hasattr(args, "rerank") and args.rerank:
-        config.enable_reranker = args.rerank
 
     if args.command == "search":
-        handle_search(args, config)
+        handle_search(args)
     elif args.command == "benchmark":
-        handle_benchmark(args, config)
+        evaluator.run(args.config, args.out)
     elif args.command == "submit":
-        handle_submit(args, config)
+        handle_submit(args)
 
 if __name__ == "__main__":
     main()

@@ -15,8 +15,8 @@ import numpy as np
 
 import script.run_baseline_stress_benchmark as bench
 import src.retrieval.hybrid_retriever as hr
-from src.ingestion.config import IngestionConfig
 from src.ingestion.embedder import HybridEmbedder
+from tests.helpers import make_ing_cfg
 from src.retrieval.config import RetrievalConfig
 from src.retrieval.hybrid_retriever import HybridRetriever
 
@@ -83,7 +83,7 @@ class FakeSparse:
 def make_embedder(hold_s: float = 0.01) -> Tuple[HybridEmbedder, _ExclusiveProbe]:
     probe = _ExclusiveProbe(hold_s)
     embedder = HybridEmbedder.__new__(HybridEmbedder)  # skip loading real models
-    embedder.config = IngestionConfig(device="cpu")
+    embedder.config = make_ing_cfg(device="cpu")
     embedder.device = "cpu"
     embedder.dense_model = FakeDense(probe)
     embedder.sparse_model = FakeSparse(probe)
@@ -112,7 +112,9 @@ class FakeQdrant:
 
 def make_retriever(client: FakeQdrant, embedder: HybridEmbedder) -> HybridRetriever:
     retriever = HybridRetriever.__new__(HybridRetriever)  # skip connecting to Qdrant
-    retriever.config = RetrievalConfig(fusion_mode="rrf")
+    retriever.config = RetrievalConfig(top_k_chunks=40, top_k_articles=3, fusion_mode="rrf", rrf_k=60,
+                                       aggregation_strategy="max", enable_reranker=False)
+    retriever.ing_cfg = make_ing_cfg(collection_name="test")
     retriever.client = client
     retriever.embedder = embedder
     return retriever

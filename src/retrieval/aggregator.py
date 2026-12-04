@@ -12,6 +12,8 @@ class ChunkToArticleAggregator:
         density_weight_gamma: float = 0.05,
         min_score_threshold: float = 0.0,
     ):
+        if strategy not in ("max", "top2_avg", "density_weighted"):
+            raise ValueError(f"aggregation_strategy không hợp lệ: {strategy}")
         self.strategy = strategy
         self.density_weight_gamma = density_weight_gamma
         self.min_score_threshold = min_score_threshold
@@ -43,12 +45,10 @@ class ChunkToArticleAggregator:
             elif self.strategy == "top2_avg":
                 top_scores = scores[:2]
                 agg_score = sum(top_scores) / len(top_scores)
-            elif self.strategy == "density_weighted":
+            else:  # density_weighted (đã kiểm hợp lệ trong __init__)
                 base_score = scores[0]
                 boost = 1.0 + self.density_weight_gamma * math.log(max(1, len(chunk_list)))
                 agg_score = base_score * boost
-            else:
-                agg_score = scores[0]
 
             if agg_score < self.min_score_threshold:
                 continue

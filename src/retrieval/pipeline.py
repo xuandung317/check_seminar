@@ -1,6 +1,7 @@
 import logging
 import time
 from typing import Any, Dict, List, Optional
+from src.ingestion.config import IngestionConfig
 from src.retrieval.aggregator import ChunkToArticleAggregator
 from src.retrieval.config import RetrievalConfig
 from src.retrieval.hybrid_retriever import HybridRetriever
@@ -12,9 +13,9 @@ logger = logging.getLogger(__name__)
 class LegalRetrievalPipeline:
     """End-to-end unified Legal Retrieval Pipeline."""
 
-    def __init__(self, config: Optional[RetrievalConfig] = None):
-        self.config = config or RetrievalConfig()
-        self.retriever = HybridRetriever(self.config)
+    def __init__(self, config: RetrievalConfig, ing_cfg: IngestionConfig):
+        self.config = config
+        self.retriever = HybridRetriever(config, ing_cfg)
         self.aggregator = ChunkToArticleAggregator(
             strategy=self.config.aggregation_strategy,
             density_weight_gamma=self.config.density_weight_gamma,
@@ -37,18 +38,22 @@ class LegalRetrievalPipeline:
         target_k = top_k or self.config.top_k_articles
 
         # 1. Hybrid Search in Qdrant (chunks level)
+        timings: Dict[str, float] = {}
         chunks = self.retriever.search_chunks(
             query=query,
             top_k=self.config.top_k_chunks,
             filter_dict=filter_dict,
+            timings=timings,
         )
 
         # 2. Chunk-to-Article Aggregation
         candidate_k = self.config.rerank_top_n if self.config.enable_reranker else target_k
+        t_agg = time.perf_counter()
         articles = self.aggregator.aggregate(
             chunks=chunks,
             top_k_articles=candidate_k,
         )
+        aggregation_ms = (time.perf_counter() - t_agg) * 1000.0
 
         # 3. Optional Cross-Encoder Reranking
         if self.config.enable_reranker and articles:
@@ -67,4 +72,7 @@ class LegalRetrievalPipeline:
             total_chunks_retrieved=len(chunks),
             articles=articles,
             latency_ms=round(latency_ms, 2),
+            embedding_ms=round(timings["embedding_ms"], 2),
+            qdrant_ms=round(timings["qdrant_ms"], 2),
+            aggregation_ms=round(aggregation_ms, 2),
         )

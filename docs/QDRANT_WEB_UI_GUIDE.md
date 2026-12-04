@@ -84,14 +84,12 @@ echo $QDRANT_URL
 Server bắt đầu với kho dữ liệu trống, nên cần nạp lại dữ liệu:
 
 ```bash
-# Nạp mẫu 100 điểm
-python -m src.ingestion.cli run --sample 100
-
-# Kiểm tra trạng thái collection
-python -m src.ingestion.cli verify
+# Nạp thử 100 chunk ngẫu nhiên + 50 chunk dài nhất (collection vietnamese_legal_kb_v3_sample)
+export QDRANT_URL=http://127.0.0.1:6333
+python -m src.ingestion.kb_ingest --config configs/kb_v3.yaml --out results/<run-id> --sample 100
 
 # Thử tìm kiếm
-python -m src.retrieval.cli search -q "Tuần tra đê điều mùa lũ"
+python -m src.retrieval.cli search --config configs/e0_retrieval_kb_v3.yaml -q "Tuần tra đê điều mùa lũ"
 ```
 Sau đó mở **http://localhost:6333/dashboard** để kiểm tra trực quan (xem mục 4).
 
@@ -209,7 +207,7 @@ Có tiến trình Python đang mở `./qdrant_storage` ở chế độ Embedded.
 Biến `QDRANT_URL` chưa có trong shell. Kiểm tra bằng `echo $QDRANT_URL` (PowerShell: `$env:QDRANT_URL`), sau đó đặt lại biến (mục 3.2). Nhớ rằng file `.env` **không tự được nạp** vào shell.
 
 ### 5.5. Dashboard trống hoặc `Collection not found`
-Dữ liệu cũ do chế độ Embedded ghi trong `./qdrant_storage` có thể không được Server nhận diện. Nạp lại dữ liệu bằng các lệnh ở mục 3.3; nếu pipeline bỏ qua các batch đã xử lý, chạy `python -m src.ingestion.cli reset` (xóa checkpoint) rồi nạp lại.
+Dữ liệu cũ do chế độ Embedded ghi trong `./qdrant_storage` có thể không được Server nhận diện. Nạp lại dữ liệu bằng các lệnh ở mục 3.3 (thêm `--recreate` nếu collection đã tồn tại).
 
 ### 5.6. Không truy cập được `http://localhost:6333/dashboard`
 ```bash

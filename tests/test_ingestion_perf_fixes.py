@@ -13,12 +13,10 @@ from typing import Any, Dict, List
 
 import numpy as np
 
-import src.ingestion.cli as cli
 import src.ingestion.embedder as embedder_mod
 import src.ingestion.qdrant_manager as qm_mod
-from src.ingestion.config import IngestionConfig
+from tests.helpers import make_ing_cfg
 from src.ingestion.embedder import HybridEmbedder
-from src.ingestion.pipeline import IngestionPipeline
 
 TEXTS = ["Công an xã có được xử phạt không?", "Mức phạt nồng độ cồn", "Điều 5 Nghị định 100"]
 
@@ -57,7 +55,7 @@ class FakeSparse:
 
 def make_embedder(sparse: Any = None) -> HybridEmbedder:
     embedder = HybridEmbedder.__new__(HybridEmbedder)  # bỏ qua việc nạp model thật
-    embedder.config = IngestionConfig()
+    embedder.config = make_ing_cfg()
     embedder.dense_model = FakeDense()
     embedder.sparse_model = sparse or FakeSparse()
     return embedder
@@ -113,7 +111,7 @@ def _with_fake_modules(st_factory: Any, sparse_factory: Any) -> Exception:
     saved = {name: sys.modules.get(name) for name in ("fastembed", "sentence_transformers")}
     sys.modules.update({"fastembed": fake_fe, "sentence_transformers": fake_st})
     try:
-        HybridEmbedder(IngestionConfig(device="cpu"))
+        HybridEmbedder(make_ing_cfg(device="cpu"))
         return None
     except Exception as e:  # noqa: BLE001 - test cần xem loại lỗi
         return e
@@ -152,98 +150,39 @@ def test_builtin_sparse_fallback_removed() -> None:
     assert not hasattr(HybridEmbedder, "_builtin_sparse_vector")
 
 
-def test_cli_without_flags_keeps_config_values() -> None:
-    args = cli.build_parser().parse_args(["run", "--sample", "5"])
-    config = cli.apply_cli_overrides(args, IngestionConfig(batch_size=777, dense_batch_size=33))
-    assert (config.batch_size, config.dense_batch_size) == (777, 33)
-
-
-def test_cli_flags_override_config_values() -> None:
-    args = cli.build_parser().parse_args(["run", "--sample", "5", "--batch-size", "64", "--dense-batch-size", "16"])
-    config = cli.apply_cli_overrides(args, IngestionConfig(batch_size=777, dense_batch_size=33))
-    assert (config.batch_size, config.dense_batch_size) == (64, 16)
-
-
-def test_run_full_without_qdrant_url_stops() -> None:
-    args = cli.build_parser().parse_args(["run", "--full"])
-    original = cli.IngestionPipeline
-    cli.IngestionPipeline = lambda *a, **kw: (_ for _ in ()).throw(AssertionError("không được dựng pipeline"))
-    try:
-        cli.handle_run(args, IngestionConfig(qdrant_url=None))
-    except RuntimeError as e:
-        assert "QDRANT_URL" in str(e)
-        return
-    finally:
-        cli.IngestionPipeline = original
-    raise AssertionError("run --full không có QDRANT_URL phải dừng")
-
-
 def test_qdrant_manager_passes_prefer_grpc_from_config() -> None:
     recorded: List[Dict[str, Any]] = []
     original = qm_mod.QdrantClient
     qm_mod.QdrantClient = lambda **kw: recorded.append(kw)
     try:
-        qm_mod.QdrantManager(IngestionConfig(qdrant_url="http://localhost:6333", prefer_grpc=True))
-        qm_mod.QdrantManager(IngestionConfig(qdrant_url="http://localhost:6333"))
+        qm_mod.QdrantManager(make_ing_cfg(qdrant_url="http://localhost:6333", prefer_grpc=True))
+        qm_mod.QdrantManager(make_ing_cfg(qdrant_url="http://localhost:6333"))
     finally:
         qm_mod.QdrantClient = original
     assert [kw["prefer_grpc"] for kw in recorded] == [True, False]
 
 
-class FakeManager:
-    """QdrantManager giả: ghi lại kích thước từng batch upsert."""
-
-    def __init__(self, ok: bool = True) -> None:
-        self.ok = ok
-        self.batches: List[int] = []
-
-    def init_collection(self, recreate: bool = False) -> None:
-        pass
-
-    def upsert_batch_with_retry(self, points: List[Any]) -> bool:
-        self.batches.append(len(points))
-        return self.ok
-
-    def enable_indexing(self) -> None:
-        pass
-
-    def count_points(self) -> int:
-        return sum(self.batches)
+def test_qdrant_location_requires_url_or_storage_path() -> None:
+    assert make_ing_cfg(qdrant_url="http://localhost:6333").qdrant_location() == {"url": "http://localhost:6333"}
+    assert make_ing_cfg(qdrant_storage_path="/tmp/q").qdrant_location() == {"path": "/tmp/q"}
+    try:
+        make_ing_cfg().qdrant_location()
+    except RuntimeError as e:
+        assert "QDRANT_URL" in str(e)
+        return
+    raise AssertionError("Thiếu cả QDRANT_URL lẫn QDRANT_STORAGE_PATH phải dừng")
 
 
-def make_pipeline(tmp: str, ok: bool = True) -> IngestionPipeline:
-    from src.ingestion.preprocessor import load_legend_metadata
-
-    pipeline = IngestionPipeline.__new__(IngestionPipeline)
-    pipeline.config = IngestionConfig(
-        batch_size=2,
-        checkpoint_path=f"{tmp}/cp.json",
-        failed_batches_path=f"{tmp}/failed.jsonl",
-    )
-    pipeline.qdrant_manager = FakeManager(ok)
-    pipeline.embedder = make_embedder()
-    pipeline.embedder.dense_model.encode = lambda texts, **kw: np.zeros((len(texts), 768))
-    pipeline.legend_map = load_legend_metadata(pipeline.config.legend_csv_path)
-    return pipeline
+def test_result_affecting_fields_have_no_default() -> None:
+    from src.ingestion.config import IngestionConfig
+    try:
+        IngestionConfig()  # type: ignore[call-arg]
+    except TypeError:
+        return
+    raise AssertionError("Trường quyết định vector/index phải lấy từ YAML, không có mặc định")
 
 
-def test_pipeline_upserts_all_batches_then_checkpoints() -> None:
-    with tempfile.TemporaryDirectory() as tmp:
-        pipeline = make_pipeline(tmp)
-        pipeline.run(sample_limit=5, resume=False)
-        assert pipeline.qdrant_manager.batches == [2, 2, 1]
-        with open(f"{tmp}/cp.json", encoding="utf-8") as f:
-            assert json.load(f)["total_processed"] == 5
-
-
-def test_pipeline_failed_upsert_raises_without_checkpoint() -> None:
-    with tempfile.TemporaryDirectory() as tmp:
-        pipeline = make_pipeline(tmp, ok=False)
-        try:
-            pipeline.run(sample_limit=5, resume=False)
-        except RuntimeError:
-            import os
-            assert not os.path.exists(f"{tmp}/cp.json")
-            assert os.path.exists(f"{tmp}/failed.jsonl")
-            return
-        raise AssertionError("Upsert lỗi phải dừng pipeline")
+def test_legend_loader_reads_real_legend() -> None:
+    from src.kb.build import load_legend
+    legend = load_legend("data/legal_corpus_legend.csv")
+    assert len(legend) == 3271

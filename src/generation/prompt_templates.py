@@ -84,12 +84,12 @@ class LegalPromptBuilder:
                 evidence_lines = []
                 for c in art.evidence_chunks[:3]:
                     loc = []
-                    if c.clause_id > 0:
-                        loc.append(f"Khoản {c.clause_id}")
-                    if c.point_id_num > 0:
-                        loc.append(f"Điểm {c.point_id_num}")
+                    if c.clause_no is not None:
+                        loc.append(f"Khoản {c.clause_no}")
+                    if c.point_label is not None:
+                        loc.append(f"Điểm {c.point_label}")
                     prefix = f"[{' - '.join(loc)}] " if loc else ""
-                    evidence_lines.append(f"{prefix}{c.chunk_content}")
+                    evidence_lines.append(f"{prefix}{c.text}")
                 body = "\n".join(evidence_lines)[: self.max_context_chars_per_article]
 
             block_lines = [header]

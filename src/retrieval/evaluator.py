@@ -1,113 +1,121 @@
+"""Đánh giá chất lượng retrieval trên bộ câu hỏi có điều luật đúng: Recall@k và MRR kèm khoảng tin cậy 95%.
+
+Chạy (trên Kaggle, chỉ với code đã commit):
+    python3 -m src.retrieval.cli benchmark --config configs/e0_retrieval_kb_v3.yaml --out results/<run-id>
+"""
+from __future__ import annotations
+
+import dataclasses
 import json
-import logging
-import time
-from typing import Dict, List, Optional, Set, Tuple
-from tqdm import tqdm
+import random
+import subprocess
+from pathlib import Path
+from typing import Any, Dict, List, Protocol, Tuple
 
-from src.retrieval.config import RetrievalConfig
-from src.retrieval.pipeline import LegalRetrievalPipeline
-from src.retrieval.schemas import BenchmarkMetrics
+from src.retrieval.config import BASE_DIR, load_retrieval_config, repo_path
 
-logger = logging.getLogger(__name__)
+Article = Tuple[str, str]  # (law_id, article_id), đã strip + lowercase
 
-class RetrievalEvaluator:
-    """Evaluates retrieval accuracy against ground-truth QA dataset."""
 
-    def __init__(self, pipeline: LegalRetrievalPipeline, config: Optional[RetrievalConfig] = None):
-        self.pipeline = pipeline
-        self.config = config or pipeline.config
+class Searcher(Protocol):
+    def search(self, query: str, top_k: int) -> Any: ...
 
-    def load_dataset(self, limit: Optional[int] = None) -> List[Dict]:
-        """Load evaluation items from train_question_answer.json."""
-        with open(self.config.train_qa_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            items = data.get("items", [])
-            if limit is not None:
-                items = items[:limit]
-            return items
 
-    def evaluate(self, limit: Optional[int] = None, top_k: int = 10) -> BenchmarkMetrics:
-        """Run benchmark evaluation and compute Recall@K, MRR, and F2-Score."""
-        items = self.load_dataset(limit=limit)
-        total_queries = len(items)
+def _key(law_id: Any, article_id: Any) -> Article:
+    return str(law_id).strip().lower(), str(article_id).strip().lower()
 
-        if total_queries == 0:
-            return BenchmarkMetrics()
 
-        r1_hits = 0
-        r3_hits = 0
-        r5_hits = 0
-        r10_hits = 0
-        reciprocal_ranks = []
-        f2_scores = []
-        latencies = []
+def load_qa(path: Path) -> List[Dict[str, Any]]:
+    """Đọc danh sách câu hỏi; mỗi câu trả về `id`, `question`, `gt` (danh sách Điều đúng).
 
-        logger.info(f"Running evaluation benchmark on {total_queries} queries (top_k={top_k})...")
+    Câu không có điều đúng → ValueError (không lặng lẽ bỏ qua làm lệch mẫu số).
+    """
+    items = []
+    for raw in json.loads(Path(path).read_text(encoding="utf-8")):
+        gt = [_key(a["law_id"], a["article_id"]) for a in raw["relevant_articles"]]
+        if not gt:
+            raise ValueError(f"Câu {raw['id']} không có điều luật đúng")
+        items.append({"id": raw["id"], "question": raw["question"], "gt": gt})
+    return items
 
-        for item in tqdm(items, desc="Evaluating Queries", unit="queries"):
-            query = item.get("question", "").strip()
-            raw_ground_truth = item.get("relevant_articles", [])
-            gt_set: Set[Tuple[str, str]] = {
-                (str(a["law_id"]).strip().lower(), str(a["article_id"]).strip().lower())
-                for a in raw_ground_truth
-            }
 
-            if not gt_set:
-                continue
+def evaluate(pipeline: Searcher, items: List[Dict[str, Any]], max_k: int) -> List[Dict[str, Any]]:
+    """Chạy retrieval cho từng câu; mỗi câu một dòng kết quả.
 
-            # Run retrieval
-            res = self.pipeline.search(query, top_k=top_k)
-            latencies.append(res.latency_ms)
+    `gt_found_at[i]`: vị trí (từ 1) của điều đúng thứ i trong top-`max_k`, `None` nếu không có.
+    Retrieval lỗi thì lỗi được ném tiếp, không tính là "không tìm thấy".
+    """
+    rows = []
+    for item in items:
+        res = pipeline.search(item["question"], top_k=max_k)
+        retrieved = [_key(a.law_id, a.article_id) for a in res.articles]
+        rows.append({
+            "id": item["id"],
+            "gt": [list(g) for g in item["gt"]],
+            "retrieved": [{"law_id": a.law_id, "article_id": a.article_id, "score": a.score} for a in res.articles],
+            "gt_found_at": [retrieved.index(g) + 1 if g in retrieved else None for g in item["gt"]],
+        })
+    return rows
 
-            retrieved_articles = [
-                (a.law_id.strip().lower(), a.article_id.strip().lower())
-                for a in res.articles
-            ]
 
-            # 1. Recall@K calculations
-            k1_set = set(retrieved_articles[:1])
-            k3_set = set(retrieved_articles[:3])
-            k5_set = set(retrieved_articles[:5])
-            k10_set = set(retrieved_articles[:10])
+def _per_question(rows: List[Dict[str, Any]], ks: List[int]) -> Dict[str, List[float]]:
+    """Giá trị từng câu: recall@k = (số điều đúng trong top-k) / (số điều đúng); rr = 1 / vị trí điều đúng đầu tiên."""
+    values: Dict[str, List[float]] = {f"recall@{k}": [] for k in ks}
+    values["mrr"] = []
+    for row in rows:
+        found = [r for r in row["gt_found_at"] if r is not None]
+        for k in ks:
+            values[f"recall@{k}"].append(sum(r <= k for r in found) / len(row["gt_found_at"]))
+        values["mrr"].append(1.0 / min(found) if found else 0.0)
+    return values
 
-            if gt_set & k1_set:
-                r1_hits += 1
-            if gt_set & k3_set:
-                r3_hits += 1
-            if gt_set & k5_set:
-                r5_hits += 1
-            if gt_set & k10_set:
-                r10_hits += 1
 
-            # 2. MRR (Mean Reciprocal Rank)
-            rr = 0.0
-            for rank_idx, cand in enumerate(retrieved_articles, start=1):
-                if cand in gt_set:
-                    rr = 1.0 / rank_idx
-                    break
-            reciprocal_ranks.append(rr)
+def summarize(rows: List[Dict[str, Any]], ks: List[int], n_resamples: int, seed: int) -> Dict[str, Any]:
+    """Recall@k và MRR, mỗi số kèm khoảng tin cậy 95%.
 
-            # 3. F2-Score (evaluated on Top-5)
-            preds_top5 = set(retrieved_articles[:5])
-            true_positives = len(preds_top5 & gt_set)
-            precision = true_positives / len(preds_top5) if preds_top5 else 0.0
-            recall = true_positives / len(gt_set) if gt_set else 0.0
+    Recall@k = trung bình theo câu của (số điều đúng nằm trong top-k / số điều đúng của câu).
+    MRR = trung bình theo câu của 1 / vị trí điều đúng đầu tiên (không tìm thấy → 0).
+    Mẫu số: mọi câu đã đánh giá (`len(rows)`). Khoảng tin cậy: lấy mẫu lại các câu có hoàn lại
+    `n_resamples` lần (cùng các mẫu cho mọi metric, `random.Random(seed)`), lấy phân vị 2,5% và 97,5%.
+    """
+    n = len(rows)
+    rng = random.Random(seed)
+    samples = [[rng.randrange(n) for _ in range(n)] for _ in range(n_resamples)]
+    summary: Dict[str, Any] = {"n_questions": n}
+    for name, vals in _per_question(rows, ks).items():
+        means = sorted(sum(vals[i] for i in s) / n for s in samples)
+        lo, hi = means[int(0.025 * n_resamples)], means[int(0.975 * n_resamples) - 1]
+        summary[name] = {"mean": sum(vals) / n, "ci95": [lo, hi]}
+    return summary
 
-            if 4 * precision + recall > 0:
-                f2 = (5 * precision * recall) / (4 * precision + recall)
-            else:
-                f2 = 0.0
-            f2_scores.append(f2)
 
-        metrics = BenchmarkMetrics(
-            total_queries=total_queries,
-            recall_at_1=round(r1_hits / total_queries, 4),
-            recall_at_3=round(r3_hits / total_queries, 4),
-            recall_at_5=round(r5_hits / total_queries, 4),
-            recall_at_10=round(r10_hits / total_queries, 4),
-            mrr=round(sum(reciprocal_ranks) / len(reciprocal_ranks), 4) if reciprocal_ranks else 0.0,
-            f2_score=round(sum(f2_scores) / len(f2_scores), 4) if f2_scores else 0.0,
-            avg_latency_ms=round(sum(latencies) / len(latencies), 2) if latencies else 0.0,
-        )
+def run(config_path: Path, out_dir: Path) -> None:
+    """Đánh giá theo mục `eval:` của config; ghi `retrieval_eval.jsonl`, `summary.json`, `run_meta.json`.
 
-        return metrics
+    `out_dir` đã tồn tại → FileExistsError (results/ chỉ thêm thư mục mới).
+    """
+    from src.ingestion.kb_ingest import _LOGIC_FIELDS
+    from src.retrieval.pipeline import LegalRetrievalPipeline
+
+    Path(out_dir).mkdir(parents=True, exist_ok=False)
+    ret_cfg, ing_cfg, data = load_retrieval_config(config_path)
+    ev = data["eval"]
+    items = load_qa(repo_path(ev["qa_path"]))
+    rows = evaluate(LegalRetrievalPipeline(ret_cfg, ing_cfg), items, max_k=max(ev["ks"]))
+    summary = summarize(rows, ev["ks"], ev["n_resamples"], ev["seed"])
+
+    out = Path(out_dir)
+    with open(out / "retrieval_eval.jsonl", "w", encoding="utf-8") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    meta = {
+        "git_commit": subprocess.run(["git", "rev-parse", "HEAD"], cwd=BASE_DIR, check=True,
+                                     capture_output=True, text=True).stdout.strip(),
+        "config_file": str(config_path),
+        "config": data,
+        "retrieval_config": dataclasses.asdict(ret_cfg),
+        "index_config": {f: getattr(ing_cfg, f) for f in _LOGIC_FIELDS},
+        "n_questions": len(rows),
+    }
+    (out / "run_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -415,26 +415,20 @@ def run_live_dashboard(interval: float = 1.0):
         print("\nĐã dừng giám sát trực tiếp.")
 
 
-def run_benchmark_retrieval(num_queries: int = 10, top_k: int = 5, save_path: Optional[str] = None):
-    """Run retrieval queries while monitoring and printing real-time status after each query."""
-    from src.retrieval.config import RetrievalConfig
+def run_benchmark_retrieval(config_path: str, num_queries: int = 10, top_k: int = 5, save_path: Optional[str] = None):
+    """Run retrieval queries while monitoring and printing real-time status after each query.
+
+    Tham số retrieval và bộ câu hỏi (`eval.qa_path`) lấy từ YAML `config_path`.
+    """
+    from src.retrieval.config import load_retrieval_config, repo_path
     from src.retrieval.pipeline import LegalRetrievalPipeline
 
     print(f"\n[Retrieval Profiler] Đang khởi tạo pipeline và tải {num_queries} câu hỏi mẫu...")
-    config = RetrievalConfig()
-    pipeline = LegalRetrievalPipeline(config)
+    ret_cfg, ing_cfg, data = load_retrieval_config(Path(config_path))
+    pipeline = LegalRetrievalPipeline(ret_cfg, ing_cfg)
 
-    # Load queries from train_question_answer.json
-    queries = []
-    if Path(config.train_qa_path).exists():
-        with open(config.train_qa_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            items = data.get("items", [])[:num_queries]
-            queries = [item.get("question", "") for item in items]
-
-    if not queries:
-        print("Không tìm thấy file câu hỏi hoặc file rỗng. Sử dụng câu hỏi mặc định.")
-        queries = ["Quy định về tuần tra canh gác bảo vệ đê điều trong mùa lũ"] * num_queries
+    with open(repo_path(data["eval"]["qa_path"]), "r", encoding="utf-8") as f:
+        queries = [item["question"] for item in json.load(f)[:num_queries]]
 
     print(f"[Retrieval Profiler] Bắt đầu chạy truy vấn (In trạng thái thời gian thực sau mỗi câu)...")
     print("-" * 80)
@@ -485,6 +479,7 @@ def main():
 
     # Command: benchmark-retrieval
     bench_parser = subparsers.add_parser("benchmark-retrieval", help="Đo đạc hiệu năng và thời gian phản hồi khi chạy truy vấn")
+    bench_parser.add_argument("--config", type=str, required=True, help="YAML retrieval, ví dụ configs/e0_retrieval_kb_v3.yaml")
     bench_parser.add_argument("--queries", "-n", type=int, default=10, help="Số lượng câu hỏi cần chạy")
     bench_parser.add_argument("--top-k", type=int, default=5, help="Số điều luật cần truy xuất mỗi câu")
     bench_parser.add_argument("--save-json", type=str, default=None, help="Lưu báo cáo ra file JSON")
@@ -499,7 +494,7 @@ def main():
     if args.command == "live":
         run_live_dashboard(args.interval)
     elif args.command == "benchmark-retrieval":
-        run_benchmark_retrieval(args.queries, args.top_k, args.save_json)
+        run_benchmark_retrieval(args.config, args.queries, args.top_k, args.save_json)
     elif args.command == "profile":
         run_profile_command(args.command, args.save_json)
 

@@ -6,7 +6,7 @@ from typing import Any, Dict, List
 
 import numpy as np
 
-from src.ingestion.config import IngestionConfig
+from tests.helpers import make_ing_cfg
 from src.ingestion.embedder import HybridEmbedder
 
 QUESTION = "Công an xã có được xử phạt không?"
@@ -46,7 +46,7 @@ class FakeSparse:
 
 def make_embedder() -> HybridEmbedder:
     embedder = HybridEmbedder.__new__(HybridEmbedder)  # skip loading real models
-    embedder.config = IngestionConfig()
+    embedder.config = make_ing_cfg()
     embedder.dense_model = FakeDense()
     embedder.sparse_model = FakeSparse()
     return embedder
@@ -92,7 +92,7 @@ def test_bm25_is_created_without_english_stemmer() -> None:
     saved = {name: sys.modules.get(name) for name in ("fastembed", "sentence_transformers")}
     sys.modules.update({"fastembed": fake_fastembed, "sentence_transformers": fake_st})
     try:
-        HybridEmbedder(IngestionConfig(device="cpu"))
+        HybridEmbedder(make_ing_cfg(device="cpu"))
     finally:
         for name, module in saved.items():
             if module is None:

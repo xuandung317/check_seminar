@@ -41,13 +41,10 @@ paretoserve/
 │   └── RETRIEVAL.md                    # Tài liệu Retrieval Engine
 ├── src/                                # Mã nguồn chính
 │   ├── ingestion/                      # Module tiền xử lý và nạp vào Qdrant
-│   │   ├── config.py                   # Cấu hình HNSW, batch size, embedding
-│   │   ├── schemas.py                  # Pydantic data contracts
-│   │   ├── preprocessor.py             # Contextual chunking & UUIDv5
-│   │   ├── embedder.py                 # Dense + Sparse vector generator (MPS)
+│   │   ├── config.py                   # IngestionConfig: cấu hình index (đọc từ configs/kb_v3.yaml)
+│   │   ├── embedder.py                 # Dense (bge-m3) + Sparse (BM25)
 │   │   ├── qdrant_manager.py           # Quản lý collection và payload indexing
-│   │   ├── pipeline.py                 # Luồng nạp batch và checkpoint
-│   │   └── cli.py                      # CLI điều khiển ingestion
+│   │   └── kb_ingest.py                # Nạp kb_v3 vào Qdrant + index_manifest.json
 │   ├── retrieval/                      # Module tìm kiếm và xếp hạng điều luật
 │   │   ├── config.py                   # Cấu hình top-k, RRF, reranker
 │   │   ├── schemas.py                  # Pydantic retrieved schemas
@@ -88,14 +85,14 @@ pip install -r requirements.txt
 ### 2. Nạp Dữ liệu vào Kho Tri thức (Ingestion)
 
 ```bash
-# Nạp thử nghiệm 500 mẫu đầu tiên để xác thực
-PYTHONPATH=. python -m src.ingestion.cli run --sample 500
+# Bắt buộc chỉ định Qdrant: QDRANT_URL (server) hoặc QDRANT_STORAGE_PATH (chạy trong process)
+export QDRANT_URL=http://127.0.0.1:6333
 
-# Kiểm tra trạng thái collection trên Qdrant
-PYTHONPATH=. python -m src.ingestion.cli verify
+# Nạp thử 5000 chunk ngẫu nhiên + 50 chunk dài nhất (collection <tên>_sample)
+PYTHONPATH=. python -m src.ingestion.kb_ingest --config configs/kb_v3.yaml --out results/<run-id> --sample 5000
 
-# Nạp toàn bộ kho luật (~391,000 chunks)
-PYTHONPATH=. python -m src.ingestion.cli run --full
+# Nạp toàn bộ kb_v3 (396.425 chunk)
+PYTHONPATH=. python -m src.ingestion.kb_ingest --config configs/kb_v3.yaml --out results/<run-id>
 ```
 
 ### 3. Tìm kiếm & Truy vấn Điều luật (Retrieval)

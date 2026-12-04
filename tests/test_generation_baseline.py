@@ -52,13 +52,20 @@ def test_simple_guardrail():
 
 def test_legal_prompt_builder():
     chunk = RetrievedChunk(
-        point_id="p1",
+        chunk_id="01/2009/tt-bnn::d9::k1::pb",
+        kind="point",
         law_id="01/2009/tt-bnn",
         article_id="9",
         article_title="Điều 9. Nội dung tuần tra, canh gác đê",
-        clause_id=1,
-        point_id_num=2,
-        chunk_content="Báo động lũ ở cấp I, bố trí người tuần tra canh gác đê.",
+        clause_no=1,
+        point_label="b",
+        parent_id="01/2009/tt-bnn::d9::k1",
+        order=3,
+        article_n_chunks=4,
+        text="Báo động lũ ở cấp I, bố trí người tuần tra canh gác đê.",
+        year=2009,
+        doc_type="Thông tư",
+        dept=[],
         score=0.85,
     )
     art = RetrievedArticle(
@@ -76,6 +83,7 @@ def test_legal_prompt_builder():
     assert "[CĂN CỨ PHÁP LÝ]" in prompt
     assert "01/2009/tt-bnn" in prompt
     assert "Điều 9" in prompt
+    assert "[Khoản 1 - Điểm b] Báo động lũ" in prompt
     assert "[CÂU HỎI PHÁP LÝ]" in prompt
     print("✓ test_legal_prompt_builder passed")
 

@@ -5,15 +5,15 @@ from typing import Any, Dict, List
 
 from qdrant_client.http import models
 
-from src.ingestion.config import IngestionConfig
 from src.ingestion.qdrant_manager import QdrantManager
+from tests.helpers import make_ing_cfg
 from src.retrieval.config import RetrievalConfig
 from src.retrieval.hybrid_retriever import HybridRetriever
 
 
 def test_new_collection_has_idf_modifier() -> None:
     with tempfile.TemporaryDirectory() as tmp:
-        config = IngestionConfig(qdrant_url=None, qdrant_storage_path=tmp, collection_name="bug007")
+        config = make_ing_cfg(qdrant_storage_path=tmp, collection_name="bug007")
         manager = QdrantManager(config)
         manager.init_collection()
         params = manager.client.get_collection("bug007").config.params
@@ -49,7 +49,9 @@ def test_query_uses_sparse_query_encoding() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         embedder = RecordingEmbedder()
         retriever = HybridRetriever(
-            RetrievalConfig(qdrant_url=None, qdrant_storage_path=tmp, fusion_mode="rrf"),
+            RetrievalConfig(top_k_chunks=40, top_k_articles=3, fusion_mode="rrf", rrf_k=60,
+                            aggregation_strategy="max", enable_reranker=False),
+            make_ing_cfg(qdrant_storage_path=tmp),
             embedder=embedder,
         )
         retriever.client = EmptyClient()

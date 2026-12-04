@@ -1,0 +1,14 @@
+# Retrieval đọc index kb_v3 và đánh giá chất lượng (E0, dựng lại baseline)
+index_config: configs/kb_v3.yaml # collection, model mã hoá, Qdrant: lấy từ đây để khớp lúc nạp
+retrieval:
+  top_k_chunks: 40
+  top_k_articles: 3 # số Điều đưa vào prompt ở B0/B1
+  fusion_mode: rrf
+  rrf_k: 60 # giá trị chuẩn của RRF, gửi thật tới Qdrant
+  aggregation_strategy: max
+  enable_reranker: true
+eval:
+  qa_path: script/golden_qa_benchmark_500.json # 500 câu
+  ks: [1, 3, 5, 10]
+  n_resamples: 1000 # số lần lấy mẫu lại để tính khoảng tin cậy 95%
+  seed: 42
