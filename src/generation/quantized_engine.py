@@ -16,6 +16,10 @@ class QuantizedEngine(BaseGenerationEngine):
         super().__init__(config)
         self._delegate = BaselineHFEngine(self.config, lazy_load=lazy_load)
 
+    @property
+    def tokenizer(self):
+        return self._delegate.tokenizer
+
     def generate(
         self,
         prompt: str,

@@ -20,6 +20,10 @@ class VLLMPagedAttentionEngine(BaseGenerationEngine):
         if not lazy_load:
             self._init_vllm()
 
+    @property
+    def tokenizer(self):
+        return self.llm.get_tokenizer() if self.llm is not None else None
+
     def _init_vllm(self):
         if self.llm is not None:
             return

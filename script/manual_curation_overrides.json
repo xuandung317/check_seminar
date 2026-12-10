@@ -1,0 +1,1354 @@
+{
+  "Q001": {
+    "notes": "C1 conclusion ('khong dung tham quyen') is proven by d7::k4 exclusive competence list + prohibition; C4 commune-police highway stop prohibition marked optional (outside license-carry scope).",
+    "claim_updates": {
+      "C1": {
+        "supporting_chunk_ids": ["47/2011/tt-bca::d7::k4"],
+        "evidence_status": "matched"
+      },
+      "C4": {
+        "is_required": false
+      }
+    }
+  },
+  "Q004": {
+    "notes": "Verified multi-article mapping; C2 abstention preserved per Principle 4."
+  },
+  "Q008": {
+    "notes": "Verified d32::k1::pa,pb document scope; d32::k2 delegation exception outside Question Scope.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q010": {
+    "notes": "Verified d2::k4,k5 independence & state-group rules; d2::k2 mixed-bid exception unrelated; C2 abstention preserved per Principle 4.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q013": {
+    "notes": "Dropped off-topic sibling point 100/2019/nđ-cp::d5::k6::pa (speeding) from core and C3; scoped to d5::k6::pb + d5::k11::pc (+ parents k6,k11); surrounding exceptions unrelated.",
+    "core_chunk_ids": [
+      "100/2019/nđ-cp::d5::k6::pb",
+      "100/2019/nđ-cp::d5::k11::pc"
+    ],
+    "parent_scope_chunk_ids": [
+      "100/2019/nđ-cp::d5::k6",
+      "100/2019/nđ-cp::d5::k11"
+    ],
+    "claim_updates": {
+      "C3": {
+        "supporting_chunk_ids": [
+          "100/2019/nđ-cp::d5::k11::pc",
+          "100/2019/nđ-cp::d5::k6::pb"
+        ],
+        "evidence_status": "matched"
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q014": {
+    "notes": "Verified C2 genuine context-limitation abstention preserved per Principle 4; surrounding exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q018": {
+    "notes": "Verified C3 explicit context-limitation abstention preserved per Principle 4."
+  },
+  "Q019": {
+    "notes": "Verified C6 explicit abstention ('Tai lieu khong dinh nghia...') preserved per Principle 4."
+  },
+  "Q029": {
+    "notes": "Scoped strictly to k8::pd, k9, k10::pd + parents k8, k10 (dropped sibling k8::pa..pc from C3 Sec3 cross-reference); surrounding exceptions unrelated.",
+    "core_chunk_ids": [
+      "100/2019/nđ-cp::d6::k8::pd",
+      "100/2019/nđ-cp::d6::k9",
+      "100/2019/nđ-cp::d6::k10::pd"
+    ],
+    "parent_scope_chunk_ids": [
+      "100/2019/nđ-cp::d6::k8",
+      "100/2019/nđ-cp::d6::k10"
+    ],
+    "claim_updates": {
+      "C3": {
+        "supporting_chunk_ids": [
+          "100/2019/nđ-cp::d6::k8::pd",
+          "100/2019/nđ-cp::d6::k9"
+        ],
+        "evidence_status": "matched"
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q033": {
+    "notes": "C3 conclusion directly grounded in 91/2015/qh13::d321::k6; k1 exception on produce unrelated.",
+    "claim_updates": {
+      "C3": {
+        "supporting_chunk_ids": ["91/2015/qh13::d321::k6"],
+        "evidence_status": "matched"
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q035": {
+    "notes": "Scoped core strictly to d4::k4::pb and d30::k3::pc + d30::k4,k5 (dropped sibling d30::k3::pa,pb); marked C4 confiscation non-applicability note optional.",
+    "core_chunk_ids": [
+      "98/2020/nđ-cp::d4::k4::pb",
+      "98/2020/nđ-cp::d30::k3::pc",
+      "98/2020/nđ-cp::d30::k4",
+      "98/2020/nđ-cp::d30::k5"
+    ],
+    "parent_scope_chunk_ids": ["98/2020/nđ-cp::d4::k4", "98/2020/nđ-cp::d30::k3"],
+    "claim_updates": {
+      "C4": {
+        "supporting_chunk_ids": ["98/2020/nđ-cp::d30::k4", "98/2020/nđ-cp::d30::k5"],
+        "evidence_status": "matched",
+        "is_required": false
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q037": {
+    "notes": "Verified d206::k1 notice deadline; d206::k3 suspension obligations exception outside Question Scope.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q038": {
+    "notes": "Verified C5 negative-scope note preserved as abstention per Principle 4."
+  },
+  "Q040": {
+    "notes": "Removed drifted sibling Diem b sentence from golden_answer Section 3 to align with Question Scope (d20::k1::pa).",
+    "golden_answer": "1. Kết luận: Bị phạt cảnh cáo hoặc phạt tiền từ 600.000 đồng đến 1.000.000 đồng.\n2. Căn cứ pháp lý: [Văn bản: 15/2020/nđ-cp, Điều 20] - Điểm a Khoản 1 Điều 20 (Vi phạm các quy định về đại lý dịch vụ viễn thông).\n3. Phân tích chi tiết: Khoản 1 Điều 20 Nghị định 15/2020/NĐ-CP quy định phạt cảnh cáo hoặc phạt tiền từ 600.000 đồng đến 1.000.000 đồng đối với một trong các hành vi, trong đó Điểm a là \"Thiết lập hệ thống thiết bị đầu cuối ngoài địa điểm theo thỏa thuận trong hợp đồng đại lý dịch vụ viễn thông để cung cấp dịch vụ\"."
+  },
+  "Q042": {
+    "notes": "Verified single-offense penalty (d5::k2::pg); surrounding exceptions irrelevant.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q043": {
+    "notes": "Verified single-offense penalty (d6::k3::pd); surrounding exceptions irrelevant; marked C3 no-suspension note optional.",
+    "claim_updates": {
+      "C3": {
+        "is_required": false
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q046": {
+    "notes": "Verified all 8 point chunks + 3 parent headers required by Q.",
+    "verified_large_set": true
+  },
+  "Q047": {
+    "notes": "Verified d5::k3::pr tunnel-headlight penalty; surrounding d5 exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q048": {
+    "notes": "Verified C5 negative-scope note preserved as abstention per Principle 4."
+  },
+  "Q049": {
+    "notes": "Verified C2 national technical regulation abstention preserved per Principle 4."
+  },
+  "Q051": {
+    "notes": "Tightened C4 supporting_chunk_ids to d5::k14::pb (dropped extra d5::k14::pa); C2 Appendix abstention preserved per Principle 4.",
+    "claim_updates": {
+      "C4": {
+        "supporting_chunk_ids": ["03/2020/tt-bgdđt::d5::k14::pb"],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q052": {
+    "notes": "Verified C2 & C4 Art 291 abstentions preserved per Principle 4."
+  },
+  "Q055": {
+    "notes": "Verified all 10 required chunks (6 core + 4 parents) needed by question with no bloat."
+  },
+  "Q059": {
+    "notes": "Verified C5 negative-scope note preserved as abstention per Principle 4."
+  },
+  "Q060": {
+    "notes": "Verified all 9 required chunks (6 core + 3 parents) needed by question with no bloat; expanded C1 supporting chunks to cover k1 and k5.",
+    "claim_updates": {
+      "C1": {
+        "supporting_chunk_ids": [
+          "100/2019/nđ-cp::d20::k1",
+          "100/2019/nđ-cp::d20::k3",
+          "100/2019/nđ-cp::d20::k4",
+          "100/2019/nđ-cp::d20::k5"
+        ],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q062": {
+    "notes": "Verified multi-article penalty (d4::k4::pb + d23::k2::pb); surrounding carve-outs irrelevant.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q063": {
+    "notes": "Verified C1 & C2 scope abstentions preserved per Principle 4."
+  },
+  "Q069": {
+    "notes": "Added cross-reference clause 155/2020/nđ-cp::d46::k3 to core and C1; C2 & C5 abstentions (missing Securities Law Art 31) preserved per Principle 4.",
+    "core_chunk_ids": [
+      "155/2020/nđ-cp::d46::k1",
+      "155/2020/nđ-cp::d46::k2",
+      "155/2020/nđ-cp::d46::k3"
+    ],
+    "claim_updates": {
+      "C1": {
+        "supporting_chunk_ids": [
+          "155/2020/nđ-cp::d46::k1",
+          "155/2020/nđ-cp::d46::k2",
+          "155/2020/nđ-cp::d46::k3"
+        ],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q071": {
+    "notes": "Verified d5::k3::pm + d5::k11::pc intersection-yield penalty; surrounding exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q074": {
+    "notes": "Verified multi-article comparison between Decree 160/2007 and amending Decree 29/2016."
+  },
+  "Q075": {
+    "notes": "C4 application directly grounded in 91/2015/qh13::d141::k3; surrounding k2 exception irrelevant.",
+    "claim_updates": {
+      "C4": {
+        "supporting_chunk_ids": ["91/2015/qh13::d141::k3"],
+        "evidence_status": "matched"
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q077": {
+    "notes": "Dropped C3 Sec3 sibling-offense trivia (pb, pc) outside Question Scope per Principle 1 & 2.",
+    "drop_claim_ids": ["C3"],
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q078": {
+    "notes": "Verified C5 negative-scope note preserved as abstention per Principle 4."
+  },
+  "Q079": {
+    "notes": "Verified C3 negative-scope note preserved as abstention per Principle 4."
+  },
+  "Q082": {
+    "notes": "Verified C2 cross-reference abstention (Art 2 TT 65/2014) preserved per Principle 4."
+  },
+  "Q084": {
+    "notes": "Verified C4 negative-scope meta-comment preserved per Principle 4."
+  },
+  "Q085": {
+    "notes": "Included full points a..d of amended clause 29/2016/nđ-cp::d1::k3 alongside 160/2007/nđ-cp::d6::k1.",
+    "core_chunk_ids": [
+      "160/2007/nđ-cp::d6::k1::pa",
+      "160/2007/nđ-cp::d6::k1::pb",
+      "160/2007/nđ-cp::d6::k1::pc",
+      "160/2007/nđ-cp::d6::k1::pd",
+      "29/2016/nđ-cp::d1::k3::pa",
+      "29/2016/nđ-cp::d1::k3::pb",
+      "29/2016/nđ-cp::d1::k3::pc",
+      "29/2016/nđ-cp::d1::k3::pd",
+      "29/2016/nđ-cp::d1::k3::pđ"
+    ],
+    "parent_scope_chunk_ids": [
+      "160/2007/nđ-cp::d6",
+      "160/2007/nđ-cp::d6::k1",
+      "29/2016/nđ-cp::d1::k3"
+    ],
+    "claim_updates": {
+      "C4": {
+        "supporting_chunk_ids": [
+          "160/2007/nđ-cp::d6::k1::pc",
+          "29/2016/nđ-cp::d1::k3::pd"
+        ],
+        "evidence_status": "matched"
+      },
+      "C5": {
+        "supporting_chunk_ids": [
+          "160/2007/nđ-cp::d6::k1::pd",
+          "29/2016/nđ-cp::d1::k3::pđ"
+        ],
+        "evidence_status": "matched"
+      }
+    },
+    "verified_large_set": true
+  },
+  "Q086": {
+    "notes": "Marked C4 supplemental negative-scope note optional (excluded from Required Claim Coverage) while preserving needs_review per Principle 4.",
+    "claim_updates": {
+      "C4": {
+        "is_required": false
+      }
+    }
+  },
+  "Q088": {
+    "notes": "Dropped C4 Sec3 sibling-offense trivia in k2 outside Question Scope (05 trainees limit in d38::k2::pc); surrounding d38 exceptions unrelated.",
+    "drop_claim_ids": ["C4"],
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q091": {
+    "notes": "Scoped strictly to k1::pd + k2 + parent k1 (dropped unrelated sibling points k1::pa..pc and k2::pa..pc pulled by Sec3 contrast sentence).",
+    "core_chunk_ids": [
+      "88/2019/nđ-cp::d31::k1::pd",
+      "88/2019/nđ-cp::d31::k2"
+    ],
+    "parent_scope_chunk_ids": [
+      "88/2019/nđ-cp::d31::k1"
+    ]
+  },
+  "Q092": {
+    "notes": "Fixed collided amending clauses in 20/2012/qh13::d1: removed unrelated Art 14 probation chunks, scoped strictly to k4::o85 + k5::o86 under k11::o78 (Art 20).",
+    "core_chunk_ids": [
+      "20/2012/qh13::d1::k4::o85",
+      "20/2012/qh13::d1::k5::o86"
+    ],
+    "parent_scope_chunk_ids": [
+      "20/2012/qh13::d1",
+      "20/2012/qh13::d1::k11::o78"
+    ],
+    "expected_citations": [
+      {"law_id": "20/2012/qh13", "article_id": "1", "clause_no": 11, "point_label": null, "level": "clause"},
+      {"law_id": "20/2012/qh13", "article_id": "1", "clause_no": 4, "point_label": null, "level": "clause"},
+      {"law_id": "20/2012/qh13", "article_id": "1", "clause_no": 5, "point_label": null, "level": "clause"}
+    ],
+    "claim_updates": {
+      "C1": {"supporting_chunk_ids": ["20/2012/qh13::d1::k4::o85"], "evidence_status": "matched"},
+      "C2": {"supporting_chunk_ids": ["20/2012/qh13::d1::k4::o85"], "evidence_status": "matched"},
+      "C3": {"supporting_chunk_ids": ["20/2012/qh13::d1::k5::o86"], "evidence_status": "matched"}
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q097": {
+    "notes": "Verified has_exception=false (d5::k2 carve-outs only qualify 2x multiplier on other articles, not d5::k1 100M cap); removed d5::k3 from mandatory core/citations; marked C3 optional (excluded from Required Claim Coverage).",
+    "core_chunk_ids": [
+      "46/2019/nđ-cp::d5::k1",
+      "46/2019/nđ-cp::d5::k2"
+    ],
+    "exception_chunk_ids": [],
+    "expected_citations": [
+      {"law_id": "46/2019/nđ-cp", "article_id": "5", "clause_no": 1, "point_label": null, "level": "clause"},
+      {"law_id": "46/2019/nđ-cp", "article_id": "5", "clause_no": 2, "point_label": null, "level": "clause"}
+    ],
+    "has_exception": false,
+    "exception_in_answer": false,
+    "claim_updates": {
+      "C3": {
+        "is_required": false
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q099": {
+    "notes": "Verified d47::k2,k4 capital-change deadline; d47::k5 exception unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q100": {
+    "notes": "Dropped C3 meta-contrast note outside d32::k2::pb scope per Principle 1.",
+    "drop_claim_ids": ["C3"]
+  },
+  "Q101": {
+    "notes": "Linked C1 penalty range cleanly to d20::k2 and d20::k2::pc in addition to d20::k6.",
+    "claim_updates": {
+      "C1": {
+        "supporting_chunk_ids": [
+          "100/2019/nđ-cp::d20::k2",
+          "100/2019/nđ-cp::d20::k2::pc",
+          "100/2019/nđ-cp::d20::k6"
+        ],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q102": {
+    "notes": "Marked C2 supplemental no-additional-penalty note optional (excluded from Required Claim Coverage) while preserving needs_review per Principle 4.",
+    "claim_updates": {
+      "C2": {
+        "is_required": false
+      }
+    }
+  },
+  "Q103": {
+    "notes": "Verified C2/C4 abstentions preserved per Principle 4."
+  },
+  "Q106": {
+    "notes": "Verified C2 abstention (cross-referenced Law missing) preserved per Principle 4."
+  },
+  "Q108": {
+    "notes": "Verified multi-article mapping."
+  },
+  "Q110": {
+    "notes": "Verified d2::k5,k6 discipline non-substitution; d2::k2 stacking exception unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q114": {
+    "notes": "Verified genuine statutory exception in 28/2019/nđ-cp::d12::k2 ('neu phap luat co quy dinh khac')."
+  },
+  "Q118": {
+    "notes": "C3 scope ('trong pham vi Thong tu 21/2014/TT-BKHCN') proven by parent chunk d3.",
+    "claim_updates": {
+      "C3": {
+        "supporting_chunk_ids": ["21/2014/tt-bkhcn::d3"],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q119": {
+    "notes": "C2 scope ('pham vi Nghi dinh 06/2019/ND-CP') directly proven by parent chunk d3.",
+    "claim_updates": {
+      "C2": {
+        "supporting_chunk_ids": ["06/2019/nđ-cp::d3"],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q123": {
+    "notes": "Verified d15::k3::po single-point offense; surrounding exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q124": {
+    "notes": "Verified single-point offense; surrounding context exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q135": {
+    "notes": "C3 scope ('trong pham vi Thong tu 01/2018/TT-BKHCN') proven by parent chunk d2.",
+    "claim_updates": {
+      "C3": {
+        "supporting_chunk_ids": ["01/2018/tt-bkhcn::d2"],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q141": {
+    "notes": "Verified all 9 required chunks (6 core + 3 parents); internal list 'tru... diem b, c, d khoan nay' in d6::k6::pa already covered by core.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q144": {
+    "notes": "Verified all 10 points + 3 parent clauses match Sec2 citations; surrounding exceptions irrelevant.",
+    "verified_large_set": true,
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q146": {
+    "notes": "Verified C2/C3 abstentions preserved per Principle 4."
+  },
+  "Q148": {
+    "notes": "Verified 8 points + 3 parents required.",
+    "verified_large_set": true
+  },
+  "Q150": {
+    "notes": "C2 directly grounded in 23/2015/nđ-cp::d29 mandatory signature registration.",
+    "claim_updates": {
+      "C2": {
+        "supporting_chunk_ids": ["23/2015/nđ-cp::d29"],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q153": {
+    "notes": "Verified C2 issuance-rate abstention preserved per Principle 4."
+  },
+  "Q154": {
+    "notes": "Dropped C2 heading meta-note and C3 out-of-scope book-count/staffing requirements (k1, k2, k4); cleaned golden_answer Section 3.",
+    "drop_claim_ids": ["C2", "C3"],
+    "golden_answer": "1. Kết luận: Phải có diện tích, hạ tầng bảo đảm bảo quản tài nguyên thông tin, tiện ích thư viện với không gian đọc ít nhất 25 m2; bảo đảm vệ sinh môi trường, cảnh quan, an ninh, an toàn, phòng cháy, chữa cháy và không ảnh hưởng trật tự, an toàn giao thông.\n2. Căn cứ pháp lý: [Văn bản: 93/2020/nđ-cp, Điều 21] - Khoản 3 Điều 21.\n3. Phân tích chi tiết: Yêu cầu này thuộc điều kiện thành lập thư viện của tổ chức, cá nhân nước ngoài có phục vụ người Việt Nam."
+  },
+  "Q155": {
+    "notes": "Dropped C2 sibling-offense comparison in d14::k3 outside Question Scope (d14::k3::pd_); unrelated k4::pb exception cleared.",
+    "drop_claim_ids": ["C2"],
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q156": {
+    "notes": "Dropped C2 heading meta-note outside d6::k3::pg; surrounding k3::pi exceptions irrelevant.",
+    "drop_claim_ids": ["C2"],
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q160": {
+    "notes": "Verified C2 general-admission abstention preserved per Principle 4."
+  },
+  "Q171": {
+    "notes": "Added Sec3 statutory exception ('duoc co quan co tham quyen cap phep') backed by 100/2019/nđ-cp::d6::k3::pđ.",
+    "exception_chunk_ids": ["100/2019/nđ-cp::d6::k3::pđ"],
+    "has_exception": true,
+    "exception_in_answer": true,
+    "add_claims": [
+      {
+        "claim_id": "C2",
+        "text": "Không xử phạt nếu việc đi thành đoàn được cơ quan có thẩm quyền cấp phép.",
+        "is_exception": true,
+        "supporting_chunk_ids": ["100/2019/nđ-cp::d6::k3::pđ"],
+        "evidence_status": "matched"
+      }
+    ],
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q175": {
+    "notes": "Dropped C3 other-commanders duty (57/2020/tt-bqp::d4::k2) outside Question Scope (Minister of Defense d4::k1) and cleaned golden_answer Section 3.",
+    "drop_claim_ids": ["C3"],
+    "golden_answer": "1. Kết luận: Bộ trưởng Bộ Quốc phòng chỉ đạo, phát động, tổ chức các phong trào thi đua; xem xét, lựa chọn tập thể, cá nhân có thành tích xuất sắc để tặng danh hiệu thi đua, khen thưởng hoặc đề nghị Thủ tướng Chính phủ, Chủ tịch nước khen thưởng.\n2. Căn cứ pháp lý: [Văn bản: 57/2020/tt-bqp, Điều 4] - Khoản 1 Điều 4.\n3. Phân tích chi tiết: Trách nhiệm này áp dụng đối với Dân quân tự vệ trong phạm vi toàn quốc và phải thực hiện đúng các Điều 6, 7, 8 Nghị định số 91/2017/NĐ-CP."
+  },
+  "Q178": {
+    "notes": "Marked C2 supplemental no-additional-penalty note optional (excluded from Required Claim Coverage) while preserving needs_review per Principle 4.",
+    "claim_updates": {
+      "C2": {
+        "is_required": false
+      }
+    }
+  },
+  "Q181": {
+    "notes": "Dropped C3 Sec3 ink-color detail (d6::k4) unrelated to Question Scope (d6::k2) per Principle 1.",
+    "drop_claim_ids": ["C3"]
+  },
+  "Q182": {
+    "notes": "Recognized C2 genuine distance-limit exception for alcohol retailer signage (d5::k2::pb).",
+    "exception_chunk_ids": ["24/2020/nđ-cp::d5::k2::pb"],
+    "has_exception": true,
+    "exception_in_answer": true,
+    "claim_updates": {
+      "C2": {
+        "supporting_chunk_ids": ["24/2020/nđ-cp::d5::k2::pb"],
+        "evidence_status": "matched",
+        "is_exception": true
+      }
+    },
+    "verified_large_set": true,
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q183": {
+    "notes": "Verified d5::k7::pa + d5::k11::pc U-turn accident penalty; expressway k8::pa exclusion outside Question Scope.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q186": {
+    "notes": "Verified C2 & C3 Appendix 1 & 2 abstentions preserved per Principle 4."
+  },
+  "Q187": {
+    "notes": "Scoped d23::k8 strictly to k8::pa,k8::pc (+ parent k8) alongside k2,k4 (dropped unrelated k8::pb,pd); C1/C2 abstentions preserved per Principle 4; surrounding exceptions unrelated.",
+    "core_chunk_ids": [
+      "100/2019/nđ-cp::d23::k2",
+      "100/2019/nđ-cp::d23::k4",
+      "100/2019/nđ-cp::d23::k8::pa",
+      "100/2019/nđ-cp::d23::k8::pc"
+    ],
+    "parent_scope_chunk_ids": [
+      "100/2019/nđ-cp::d23::k8"
+    ],
+    "claim_updates": {
+      "C3": {
+        "supporting_chunk_ids": [
+          "100/2019/nđ-cp::d23::k2",
+          "100/2019/nđ-cp::d23::k4",
+          "100/2019/nđ-cp::d23::k8::pa",
+          "100/2019/nđ-cp::d23::k8::pc"
+        ],
+        "evidence_status": "matched"
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q191": {
+    "notes": "Marked C2 supplemental no-additional-penalty note optional (excluded from Required Claim Coverage) while preserving needs_review per Principle 4.",
+    "claim_updates": {
+      "C2": {
+        "is_required": false
+      }
+    }
+  },
+  "Q195": {
+    "notes": "Dropped off-topic sibling d11::k2::pb and removed soccer sentence from golden_answer; split C2 into grounded individual-scope claim (d11::k2) and optional negative-scope note C3.",
+    "golden_answer": "1. Kết luận: Phạt tiền từ 100.000 đồng đến 200.000 đồng.\n2. Căn cứ pháp lý: [Văn bản: 100/2019/nđ-cp, Điều 11] - Điểm a Khoản 2 Điều 11.\n3. Phân tích chi tiết: Mức phạt áp dụng đối với cá nhân vi phạm; Điều 11 không quy định hình thức phạt bổ sung hay biện pháp khắc phục hậu quả cho hành vi này.",
+    "core_chunk_ids": [
+      "100/2019/nđ-cp::d11::k2::pa"
+    ],
+    "parent_scope_chunk_ids": [
+      "100/2019/nđ-cp::d11::k2"
+    ],
+    "drop_claim_ids": ["C2"],
+    "add_claims": [
+      {
+        "claim_id": "C2",
+        "text": "Mức phạt áp dụng đối với cá nhân vi phạm.",
+        "is_required": true,
+        "supporting_chunk_ids": ["100/2019/nđ-cp::d11::k2"],
+        "evidence_status": "matched"
+      },
+      {
+        "claim_id": "C3",
+        "text": "Điều 11 không quy định hình thức phạt bổ sung hay biện pháp khắc phục hậu quả cho hành vi này.",
+        "is_required": false,
+        "is_abstention": true,
+        "supporting_chunk_ids": [],
+        "evidence_status": "needs_review",
+        "review_reason": "abstention_or_missing_basis_claim"
+      }
+    ]
+  },
+  "Q197": {
+    "notes": "Verified d5::k5::pg + d5::k11::pb,pc emergency-lane driving penalty; no exception in core or parent scope; marked C2 sibling-offense note optional.",
+    "claim_updates": {
+      "C2": {
+        "is_required": false
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q202": {
+    "notes": "Dropped C3 execution-team allowance comparison (43/2020/nđ-cp::d3::k1) outside Question Scope (interpreter d3::k2) and cleaned golden_answer Section 3.",
+    "drop_claim_ids": ["C3"],
+    "golden_answer": "1. Kết luận: Người phiên dịch được bồi dưỡng bằng một lần mức lương cơ sở khi thi hành án tử hình đối với 01 người.\n2. Căn cứ pháp lý: [Văn bản: 43/2020/nđ-cp, Điều 3] - Khoản 2 Điều 3.\n3. Phân tích chi tiết: Điều 3 quy định chế độ chung cho người tham gia thi hành án tử hình, không phân biệt hình thức thi hành."
+  },
+  "Q204": {
+    "notes": "Verified d108::k1, k1::pa, k1::pb, k3 alignment."
+  },
+  "Q205": {
+    "notes": "Verified exception chunk d5::k3."
+  },
+  "Q206": {
+    "notes": "Verified exception chunk d328::k2."
+  },
+  "Q207": {
+    "notes": "Removed unreferenced 195/2013/nđ-cp::d18 (Ministry action, not Publishing Department) and added missed d17::k3 ('bien phap ky thuat').",
+    "core_chunk_ids": [
+      "01/2020/tt-btttt::d24::k1",
+      "01/2020/tt-btttt::d24::k2",
+      "195/2013/nđ-cp::d17::k1",
+      "195/2013/nđ-cp::d17::k2",
+      "195/2013/nđ-cp::d17::k3",
+      "195/2013/nđ-cp::d17::k4"
+    ],
+    "parent_scope_chunk_ids": [],
+    "expected_citations": [
+      {"law_id": "01/2020/tt-btttt", "article_id": "24", "clause_no": 1, "point_label": null, "level": "clause"},
+      {"law_id": "01/2020/tt-btttt", "article_id": "24", "clause_no": 2, "point_label": null, "level": "clause"},
+      {"law_id": "195/2013/nđ-cp", "article_id": "17", "clause_no": null, "point_label": null, "level": "article"}
+    ],
+    "claim_updates": {
+      "C3": {
+        "supporting_chunk_ids": [
+          "195/2013/nđ-cp::d17::k1",
+          "195/2013/nđ-cp::d17::k2",
+          "195/2013/nđ-cp::d17::k3",
+          "195/2013/nđ-cp::d17::k4"
+        ],
+        "evidence_status": "matched"
+      }
+    },
+    "clear_review_reasons": ["article_level_fallback", "large_required_set"]
+  },
+  "Q208": {
+    "notes": "Verified all 9 required chunks; d6::k6::pa exception outside Question Scope.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q209": {
+    "notes": "Marked C3 supplemental non-perishable negative-scope note optional (excluded from Required Claim Coverage) while preserving needs_review per Principle 4.",
+    "claim_updates": {
+      "C3": {
+        "is_required": false
+      }
+    }
+  },
+  "Q212": {
+    "notes": "Verified C2 structural-modification abstention preserved per Principle 4."
+  },
+  "Q214": {
+    "notes": "Split C2 into grounded offense-scope claim (d32::k3) and optional no-additional-penalty note C3; removed off-topic disorder comparison from golden_answer Section 3.",
+    "golden_answer": "1. Kết luận: Phạt tiền từ 2.000.000 đồng đến 3.000.000 đồng.\n2. Căn cứ pháp lý: [Văn bản: 100/2019/nđ-cp, Điều 32] - Khoản 3 Điều 32.\n3. Phân tích chi tiết: Mức phạt áp dụng khi hành khách đe dọa, xâm phạm sức khỏe người khác đi trên xe, lái xe hoặc nhân viên phục vụ; Điều 32 không quy định hình thức phạt bổ sung cho hành vi này.",
+    "drop_claim_ids": ["C2"],
+    "add_claims": [
+      {
+        "claim_id": "C2",
+        "text": "Mức phạt áp dụng khi hành khách đe dọa, xâm phạm sức khỏe người khác đi trên xe, lái xe hoặc nhân viên phục vụ.",
+        "is_required": true,
+        "supporting_chunk_ids": ["100/2019/nđ-cp::d32::k3"],
+        "evidence_status": "matched"
+      },
+      {
+        "claim_id": "C3",
+        "text": "Điều 32 không quy định hình thức phạt bổ sung cho hành vi này.",
+        "is_required": false,
+        "is_abstention": true,
+        "supporting_chunk_ids": [],
+        "evidence_status": "needs_review",
+        "review_reason": "abstention_or_missing_basis_claim"
+      }
+    ]
+  },
+  "Q215": {
+    "notes": "Tightened core to d44::k3::pa + d44::k4 (+ parent d44::k3; dropped unrelated sibling driver offenses pb, pc, pd) and marked C3 negative-scope k4 clarification optional.",
+    "core_chunk_ids": [
+      "100/2019/nđ-cp::d44::k3::pa",
+      "100/2019/nđ-cp::d44::k4"
+    ],
+    "parent_scope_chunk_ids": [
+      "100/2019/nđ-cp::d44::k3"
+    ],
+    "claim_updates": {
+      "C1": {
+        "supporting_chunk_ids": ["100/2019/nđ-cp::d44::k3"],
+        "evidence_status": "matched"
+      },
+      "C2": {
+        "supporting_chunk_ids": ["100/2019/nđ-cp::d44::k3::pa"],
+        "evidence_status": "matched"
+      },
+      "C3": {
+        "is_required": false,
+        "supporting_chunk_ids": ["100/2019/nđ-cp::d44::k4"],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q221": {
+    "notes": "Recognized genuine emergency-vehicle exception in C2 ('khong ap dung cho xe uu tien...') backed by 100/2019/nđ-cp::d5::k5::pc.",
+    "exception_chunk_ids": ["100/2019/nđ-cp::d5::k5::pc"],
+    "has_exception": true,
+    "exception_in_answer": true,
+    "claim_updates": {
+      "C2": {
+        "supporting_chunk_ids": ["100/2019/nđ-cp::d5::k5::pc"],
+        "evidence_status": "matched",
+        "is_exception": true
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q224": {
+    "notes": "Verified full 14 chunks of d18::k1..k3 required.",
+    "verified_large_set": true
+  },
+  "Q226": {
+    "notes": "Verified C2 negative-scope note preserved as abstention per Principle 4."
+  },
+  "Q228": {
+    "notes": "Marked C2 supplemental no-additional-penalty note optional (excluded from Required Claim Coverage) while preserving needs_review per Principle 4.",
+    "claim_updates": {
+      "C2": {
+        "is_required": false
+      }
+    }
+  },
+  "Q229": {
+    "notes": "Verified multi-article mapping."
+  },
+  "Q230": {
+    "notes": "Verified exception chunk 155/2020/nđ-cp::d136::k2::pb."
+  },
+  "Q232": {
+    "notes": "Verified exception chunk 41/2019/qh14::d85::k1; dropped C3 signed-commitment detail (d85::k2::pc) outside summons Question Scope and cleaned golden_answer Section 3.",
+    "drop_claim_ids": ["C3"],
+    "golden_answer": "1. Kết luận: Có. Người đại diện của người được hưởng án treo dưới 18 tuổi phải có mặt theo giấy triệu tập, trừ trường hợp vì lý do bất khả kháng hoặc trở ngại khách quan.\n2. Căn cứ pháp lý: [Văn bản: 41/2019/qh14, Điều 85] - Khoản 1 Điều 85.\n3. Phân tích chi tiết: Người đại diện chỉ được triệu tập khi người được hưởng án treo là người dưới 18 tuổi; việc triệu tập do cơ quan thi hành án hình sự Công an cấp huyện hoặc cấp quân khu thực hiện trong 03 ngày làm việc, đến trụ sở UBND cấp xã hoặc đơn vị quân đội để cam kết chấp hành án."
+  },
+  "Q239": {
+    "notes": "Verified C3 cross-reference abstention note preserved per Principle 4."
+  },
+  "Q247": {
+    "notes": "Verified single-chunk offense; surrounding context exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q249": {
+    "notes": "Verified C2 cross-referenced Circulars abstention preserved per Principle 4."
+  },
+  "Q252": {
+    "notes": "Verified multi-article mapping."
+  },
+  "Q254": {
+    "notes": "Verified C2 genuine scope abstention preserved per Principle 4."
+  },
+  "Q257": {
+    "notes": "Verified C3 cross-reference scope note preserved per Principle 4."
+  },
+  "Q258": {
+    "notes": "Tightened C2 to d5::k5::pd (removed d5::k11); multi-lane right-overtaking exception unrelated to no-passing sign question.",
+    "claim_updates": {
+      "C2": {
+        "supporting_chunk_ids": ["100/2019/nđ-cp::d5::k5::pd"],
+        "evidence_status": "matched"
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q259": {
+    "notes": "Verified whole-article 33/2019/tt-bgtvt::d6 (2 clauses) + 159/2018::d17,d18 chunks.",
+    "verified_large_set": true,
+    "clear_review_reasons": ["article_level_fallback"]
+  },
+  "Q260": {
+    "notes": "Marked C2 same-fine sibling exam-vehicle note optional (outside computer-testing Question Scope).",
+    "claim_updates": {
+      "C2": {
+        "is_required": false
+      }
+    }
+  },
+  "Q261": {
+    "notes": "Dropped C2 Sec3 sibling-offense trivia (ph, pk, pn) outside Question Scope (d15::k2::pi) per Principle 1.",
+    "drop_claim_ids": ["C2"],
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q262": {
+    "notes": "Verified d5::k7::pb + d5::k9 + d5::k11::pc,pd weaving/reckless driving penalty; no exception in core/parent scope.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q263": {
+    "notes": "Verified no relevant exception; surrounding context exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q264": {
+    "notes": "Verified temporary-residence voting rights under d29::k2,k3; d29::k1 disfranchisement exception unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q267": {
+    "notes": "C3 scope ('ap dung chung') proven by 109/2016/nđ-cp::d9::k1; mutual-exclusion clause k1::pb not an exception.",
+    "claim_updates": {
+      "C3": {
+        "supporting_chunk_ids": ["109/2016/nđ-cp::d9::k1"],
+        "evidence_status": "matched"
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q268": {
+    "notes": "Marked C3 quarterly/annual analogical note optional (outside monthly toll Question Scope).",
+    "claim_updates": {
+      "C3": {
+        "is_required": false
+      }
+    }
+  },
+  "Q272": {
+    "notes": "Verified no relevant exception; surrounding context exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q274": {
+    "notes": "Verified C2 admission-year & applicant-status abstention preserved per Principle 4."
+  },
+  "Q277": {
+    "notes": "Verified C2 Appendix II form-deadline abstention preserved per Principle 4."
+  },
+  "Q282": {
+    "notes": "Aligned C1/C2/C3 supporting chunks accurately to d5::k4::pi, k11::pb, k7::pa and added missed d5::k11::pc (02-04 months suspension on accident) to core and C3; expressway k8::pa exclusion outside tunnel U-turn scope.",
+    "core_chunk_ids": [
+      "100/2019/nđ-cp::d5::k4::pi",
+      "100/2019/nđ-cp::d5::k11::pb",
+      "100/2019/nđ-cp::d5::k7::pa",
+      "100/2019/nđ-cp::d5::k11::pc"
+    ],
+    "parent_scope_chunk_ids": [
+      "100/2019/nđ-cp::d5::k4",
+      "100/2019/nđ-cp::d5::k11",
+      "100/2019/nđ-cp::d5::k7"
+    ],
+    "claim_updates": {
+      "C1": {
+        "supporting_chunk_ids": ["100/2019/nđ-cp::d5::k4", "100/2019/nđ-cp::d5::k4::pi"],
+        "evidence_status": "matched"
+      },
+      "C2": {
+        "supporting_chunk_ids": ["100/2019/nđ-cp::d5::k4::pi", "100/2019/nđ-cp::d5::k11::pb"],
+        "evidence_status": "matched"
+      },
+      "C3": {
+        "supporting_chunk_ids": [
+          "100/2019/nđ-cp::d5::k7",
+          "100/2019/nđ-cp::d5::k7::pa",
+          "100/2019/nđ-cp::d5::k11::pc"
+        ],
+        "evidence_status": "matched"
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q287": {
+    "notes": "Verified no relevant exception; added missed d6::k10::pc (+ parent d6::k10) to support C3 02-04 months license suspension on accident.",
+    "core_chunk_ids": [
+      "100/2019/nđ-cp::d6::k4::pa",
+      "100/2019/nđ-cp::d6::k7::pb",
+      "100/2019/nđ-cp::d6::k10::pc"
+    ],
+    "parent_scope_chunk_ids": [
+      "100/2019/nđ-cp::d6::k4",
+      "100/2019/nđ-cp::d6::k7",
+      "100/2019/nđ-cp::d6::k10"
+    ],
+    "claim_updates": {
+      "C3": {
+        "supporting_chunk_ids": [
+          "100/2019/nđ-cp::d6::k7",
+          "100/2019/nđ-cp::d6::k7::pb",
+          "100/2019/nđ-cp::d6::k10::pc"
+        ],
+        "evidence_status": "matched"
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q290": {
+    "notes": "Added missed first clause 03/2020/tt-bgtvt::d17::k1 and article lead parent; grounded C1 & C2 across k1..k3.",
+    "core_chunk_ids": [
+      "03/2020/tt-bgtvt::d17::k1",
+      "03/2020/tt-bgtvt::d17::k2",
+      "03/2020/tt-bgtvt::d17::k3"
+    ],
+    "parent_scope_chunk_ids": ["03/2020/tt-bgtvt::d17"],
+    "claim_updates": {
+      "C1": {
+        "supporting_chunk_ids": ["03/2020/tt-bgtvt::d17::k1", "03/2020/tt-bgtvt::d17::k2", "03/2020/tt-bgtvt::d17::k3"],
+        "evidence_status": "matched"
+      },
+      "C2": {
+        "supporting_chunk_ids": ["03/2020/tt-bgtvt::d17::k1", "03/2020/tt-bgtvt::d17::k2", "03/2020/tt-bgtvt::d17::k3"],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q307": {
+    "notes": "Dropped C2 Sec3 out-of-scope note about Diem b Khoan 1 per Principle 1.",
+    "drop_claim_ids": ["C2"]
+  },
+  "Q298": {
+    "notes": "Tightened C2 supporting_chunk_ids to d3::k9 (removed unrelated d3::k10::pb); d3::k2 out-of-province account exception unrelated.",
+    "claim_updates": {
+      "C2": {
+        "supporting_chunk_ids": ["18/2020/tt-btc::d3::k9"],
+        "evidence_status": "matched"
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q300": {
+    "notes": "Verified C2 temporal-amendment abstention preserved per Principle 4."
+  },
+  "Q291": {
+    "notes": "Verified exception chunk 21/2021/nđ-cp::d48::k3."
+  },
+  "Q309": {
+    "notes": "Marked C2 supplemental negative-scope note on full-time members optional (excluded from Required Claim Coverage) while preserving needs_review per Principle 4.",
+    "claim_updates": {
+      "C2": {
+        "is_required": false
+      }
+    }
+  },
+  "Q311": {
+    "notes": "Verified all 12 required chunks of 08/2021/nđ-cp::d8.",
+    "verified_large_set": true
+  },
+  "Q312": {
+    "notes": "Verified collided Art 12 amendment block o18..o22; C2 genuine abstention preserved; nearby exceptions irrelevant.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q314": {
+    "notes": "Verified exception chunk 05/2017/qh14::d47::k1."
+  },
+  "Q319": {
+    "notes": "Verified C2 job-transfer abstention preserved per Principle 4."
+  },
+  "Q321": {
+    "notes": "Recognized genuine towing exemption in C2 ('Khong vi pham khi keo theo mot ro mooc...') backed by 100/2019/nđ-cp::d5::k3::ph.",
+    "exception_chunk_ids": ["100/2019/nđ-cp::d5::k3::ph"],
+    "has_exception": true,
+    "exception_in_answer": true,
+    "claim_updates": {
+      "C2": {
+        "supporting_chunk_ids": ["100/2019/nđ-cp::d5::k3::ph"],
+        "evidence_status": "matched",
+        "is_exception": true
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q323": {
+    "notes": "Marked C2 supplemental no-additional-penalty note optional (excluded from Required Claim Coverage) while preserving needs_review per Principle 4.",
+    "claim_updates": {
+      "C2": {
+        "is_required": false
+      }
+    }
+  },
+  "Q332": {
+    "notes": "Verified C1 & C2 director-specific abstentions preserved per Principle 4."
+  },
+  "Q336": {
+    "notes": "Verified multi-article mapping."
+  },
+  "Q338": {
+    "notes": "Verified d5::k2::pg + d5::k11::pc median-strip parking penalty; no exception in core/parent scope.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q340": {
+    "notes": "Verified no relevant exception; surrounding context exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q346": {
+    "notes": "Verified all 6 core points + 5 parents in Decree 100 speeding license suspension.",
+    "verified_large_set": true,
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q347": {
+    "notes": "Verified multi-article mapping and C2 abstention preserved."
+  },
+  "Q350": {
+    "notes": "Marked C2 sibling-offense comparison note and C3 supplemental no-additional-penalty note optional (excluded from Required Claim Coverage) while preserving needs_review per Principle 4.",
+    "claim_updates": {
+      "C2": {
+        "is_required": false
+      },
+      "C3": {
+        "is_required": false
+      }
+    }
+  },
+  "Q358": {
+    "notes": "Verified multi-article mapping; unrelated context exceptions cleared.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q360": {
+    "notes": "Verified all 14 points + 1 parent of 59/2020/qh14::d55::k1..k2.",
+    "verified_large_set": true
+  },
+  "Q361": {
+    "notes": "Marked C2 sibling-offense comparison note optional (outside wrong-route Question Scope).",
+    "claim_updates": {
+      "C2": {
+        "is_required": false
+      }
+    }
+  },
+  "Q363": {
+    "notes": "Verified exception chunk 91/2015/qh13::d328::k2."
+  },
+  "Q364": {
+    "notes": "Verified C2 Art 12 procedure abstention preserved per Principle 4."
+  },
+  "Q365": {
+    "notes": "Verified exception chunk 115/2020/nđ-cp::d5::k2."
+  },
+  "Q366": {
+    "notes": "Verified no relevant exception; surrounding context exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q368": {
+    "notes": "Verified no relevant exception; surrounding context exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q373": {
+    "notes": "Verified single-chunk offense; surrounding context exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q380": {
+    "notes": "Verified C3 cross-reference note preserved as abstention per Principle 4."
+  },
+  "Q386": {
+    "notes": "Marked C2 sibling-offense age-limit comparison note optional (outside qualification Question Scope).",
+    "claim_updates": {
+      "C2": {
+        "is_required": false
+      }
+    }
+  },
+  "Q389": {
+    "notes": "Verified no relevant exception; surrounding context exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q401": {
+    "notes": "Marked C3 supplemental no-additional-penalty note optional (excluded from Required Claim Coverage) while preserving needs_review per Principle 4.",
+    "claim_updates": {
+      "C3": {
+        "is_required": false
+      }
+    }
+  },
+  "Q404": {
+    "notes": "Verified d23::k3::pa open-door driving penalty; no exception in core/parent scope.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q405": {
+    "notes": "Verified no relevant exception; surrounding context exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q406": {
+    "notes": "C2 ('dong thoi hai dieu kien tren') grounded directly in 155/2020/nđ-cp::d3::k1.",
+    "claim_updates": {
+      "C2": {
+        "supporting_chunk_ids": ["155/2020/nđ-cp::d3::k1"],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q410": {
+    "notes": "Recognized genuine C2 loan-exclusion exception ('khong ap dung cho khoan vay qua han') backed by 28/2018/tt-btc::d8::k14.",
+    "exception_chunk_ids": ["28/2018/tt-btc::d8::k14"],
+    "has_exception": true,
+    "exception_in_answer": true,
+    "claim_updates": {
+      "C2": {
+        "supporting_chunk_ids": ["28/2018/tt-btc::d8::k14"],
+        "evidence_status": "matched",
+        "is_exception": true
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q412": {
+    "notes": "Dropped C2 extra vehicle-type trivia from article heading per Principle 1; C3 negative-scope abstention preserved per Principle 4.",
+    "drop_claim_ids": ["C2"]
+  },
+  "Q414": {
+    "notes": "Added d3::k13 & d3::k13::pb alongside k13::pc for C1 coverage; C2 cadet military-status abstention preserved per Principle 4.",
+    "claim_updates": {
+      "C1": {
+        "supporting_chunk_ids": [
+          "146/2018/nđ-cp::d3::k13",
+          "146/2018/nđ-cp::d3::k13::pb",
+          "146/2018/nđ-cp::d3::k13::pc"
+        ],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q415": {
+    "notes": "Verified d18::k2::pa,k9::pa,pb,k10 foreign-vessel cessation procedure; d18::k3::pc & d18::k7 exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q417": {
+    "notes": "Verified genuine C2 non-penalty exception ('khong xu phat khi xe di theo huong cong...') backed by 100/2019/nđ-cp::d6::k3::pa.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q419": {
+    "notes": "Dropped C2 reporting-sequence chain (d22::k1..k3) outside reporting-means Question Scope (d22::k6::pa,pb) and cleaned golden_answer Section 3.",
+    "drop_claim_ids": ["C2"],
+    "golden_answer": "1. Kết luận: Người có liên quan phải nhanh chóng tìm mọi biện pháp, thông qua các phương tiện thông tin, liên lạc hoặc gặp trực tiếp để báo tin cho các tổ chức, cá nhân có liên quan.\n2. Căn cứ pháp lý: [Văn bản: 23/2018/tt-bgtvt, Điều 22] - Điểm a và Điểm b Khoản 6 Điều 22.\n3. Phân tích chi tiết: Nếu không liên lạc được với một đầu mối, người báo tin yêu cầu tổ chức, cá nhân đã liên lạc được phối hợp báo tin cho đầu mối còn lại."
+  },
+  "Q422": {
+    "notes": "Verified C2 trainer-cost abstention preserved per Principle 4."
+  },
+  "Q423": {
+    "notes": "Dropped C2 Sec3 sibling-offense trivia (k1::pa) outside Question Scope (k1::pb) per Principle 1.",
+    "drop_claim_ids": ["C2"]
+  },
+  "Q429": {
+    "notes": "Verified single-list voter registration rule under d29::k2,k3; d29::k1 disfranchisement exception unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q431": {
+    "notes": "Verified C2 Securities Law Art 34 & equitization deadline abstention preserved per Principle 4."
+  },
+  "Q438": {
+    "notes": "Scoped strictly to k10::pc & k10::pd (spelled numbers 'hai muoi lam', 'nam nghin') + parent k10.",
+    "core_chunk_ids": [
+      "47/2019/qh14::d2::k10::pc",
+      "47/2019/qh14::d2::k10::pd"
+    ],
+    "parent_scope_chunk_ids": ["47/2019/qh14::d2::k10"],
+    "claim_updates": {
+      "C1": {
+        "supporting_chunk_ids": ["47/2019/qh14::d2::k10::pc", "47/2019/qh14::d2::k10::pd"],
+        "evidence_status": "matched"
+      },
+      "C2": {
+        "supporting_chunk_ids": ["47/2019/qh14::d2::k10::pd"],
+        "evidence_status": "matched"
+      },
+      "C3": {
+        "supporting_chunk_ids": ["47/2019/qh14::d2::k10::pc"],
+        "evidence_status": "matched"
+      },
+      "C4": {
+        "supporting_chunk_ids": ["47/2019/qh14::d2::k10::pc", "47/2019/qh14::d2::k10::pd"],
+        "evidence_status": "matched"
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q439": {
+    "notes": "Verified multi-article mapping."
+  },
+  "Q441": {
+    "notes": "Dropped C3 council-composition rule (24/2018/tt-byt::d2::k1) outside duties Question Scope (d2::k2) and cleaned golden_answer Section 3.",
+    "drop_claim_ids": ["C3"],
+    "golden_answer": "1. Kết luận: Hội đồng cấp Bộ có hai nhiệm vụ: đánh giá tình hình tai biến nặng sau tiêm chủng trên toàn quốc, hoạt động giám sát phản ứng sau tiêm và khuyến nghị đối với Hội đồng cấp tỉnh; đánh giá lại kết luận của Hội đồng cấp tỉnh khi có khiếu nại hoặc theo yêu cầu của cơ quan nhà nước có thẩm quyền.\n2. Căn cứ pháp lý: [Văn bản: 24/2018/tt-byt, Điều 2] - Khoản 2 Điều 2.\n3. Phân tích chi tiết: Hội đồng tư vấn chuyên môn cho Bộ trưởng Bộ Y tế và có quyền yêu cầu Hội đồng cấp tỉnh, tổ chức, cá nhân liên quan cung cấp thông tin."
+  },
+  "Q442": {
+    "notes": "C1 concise summary supported by threshold rules k4 & non-mandatory k6; unrelated exceptions cleared.",
+    "claim_updates": {
+      "C1": {
+        "supporting_chunk_ids": ["119/2018/nđ-cp::d12::k4", "119/2018/nđ-cp::d12::k6"],
+        "evidence_status": "matched"
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q445": {
+    "notes": "C2 proven verbatim by article lead chunk 35/2019/nđ-cp::d12.",
+    "claim_updates": {
+      "C2": {
+        "supporting_chunk_ids": ["35/2019/nđ-cp::d12"],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q443": {
+    "notes": "Verified C2 child-age & eligibility abstention preserved per Principle 4."
+  },
+  "Q449": {
+    "notes": "Verified C2 colon-truncated list abstention preserved per Principle 4."
+  },
+  "Q450": {
+    "notes": "Verified all 8 required chunks needed by question with no bloat."
+  },
+  "Q455": {
+    "notes": "Split mixed-source optional C3 into ungrounded background taxonomy C3 and grounded national-technical-regulation reminder C4 (15/2021/nđ-cp::d8::k2::pa); C2 Construction Law abstention preserved.",
+    "drop_claim_ids": ["C3"],
+    "add_claims": [
+      {
+        "claim_id": "C3",
+        "text": "Tiêu chuẩn nước ngoài bao gồm tiêu chuẩn quốc tế, tiêu chuẩn khu vực và tiêu chuẩn của nước ngoài.",
+        "is_required": false,
+        "supporting_chunk_ids": [],
+        "evidence_status": "needs_review",
+        "review_reason": "out_of_article_background_note"
+      },
+      {
+        "claim_id": "C4",
+        "text": "Quy chuẩn kỹ thuật quốc gia vẫn là yêu cầu bắt buộc phải tuân thủ.",
+        "is_required": false,
+        "supporting_chunk_ids": ["15/2021/nđ-cp::d8::k2::pa"],
+        "evidence_status": "matched"
+      }
+    ]
+  },
+  "Q456": {
+    "notes": "Verified C1 & C2 percentage-quota abstentions preserved per Principle 4."
+  },
+  "Q457": {
+    "notes": "Verified all 10 required chunks; dropped C2 05-10 km/h fine note (from unretrieved d5::k3::pa, mislinked to k5::pi) and marked C3 companion-fines summary optional; cleaned golden_answer Section 3.",
+    "drop_claim_ids": ["C2"],
+    "claim_updates": {
+      "C3": {
+        "is_required": false
+      }
+    },
+    "golden_answer": "1. Kết luận: Ô tô chạy quá tốc độ quy định từ 10 km/h đến 20 km/h tước từ 01 tháng đến 03 tháng; trên 20 km/h tước từ 02 tháng đến 04 tháng.\n2. Căn cứ pháp lý: [Văn bản: 100/2019/nđ-cp, Điều 5] - Điểm i Khoản 5, Điểm a Khoản 6, Điểm a và Điểm c Khoản 7, Điểm b và Điểm c Khoản 11 Điều 5.\n3. Phân tích chi tiết: Kèm theo tước giấy phép là phạt tiền từ 3.000.000 đồng đến 5.000.000 đồng (10–20 km/h), 6.000.000 đồng đến 8.000.000 đồng (trên 20–35 km/h), 10.000.000 đồng đến 12.000.000 đồng (trên 35 km/h hoặc quá tốc độ gây tai nạn).",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q459": {
+    "notes": "Verified no relevant exception; surrounding context exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q460": {
+    "notes": "Split C3: kept first-half negative-scope note as optional abstention and dropped out-of-scope d23::k2 false-info contrast; cleaned golden_answer Section 3.",
+    "drop_claim_ids": ["C3"],
+    "add_claims": [
+      {
+        "claim_id": "C3",
+        "text": "Hành vi này không kèm biện pháp khắc phục hậu quả.",
+        "is_required": false,
+        "is_abstention": true,
+        "supporting_chunk_ids": [],
+        "evidence_status": "needs_review",
+        "review_reason": "abstention_or_missing_basis_claim"
+      }
+    ],
+    "golden_answer": "1. Kết luận: Phạt tiền từ 500.000 đồng đến 1.000.000 đồng.\n2. Căn cứ pháp lý: [Văn bản: 71/2019/nđ-cp, Điều 23] - Khoản 1 Điều 23.\n3. Phân tích chi tiết: Mức phạt tính cho mỗi nội dung bắt buộc bị thiếu của mỗi Phiếu an toàn hóa chất, nên thiếu nhiều nội dung hoặc nhiều phiếu sẽ bị phạt tương ứng. Hành vi này không kèm biện pháp khắc phục hậu quả."
+  },
+  "Q461": {
+    "notes": "Verified C2 abstention preserved per Principle 4."
+  },
+  "Q462": {
+    "notes": "Dropped C2 & C3 Sec3 extra duties (k1, k3, k5) outside retention-period Question Scope (d7::k4) per Principle 1.",
+    "drop_claim_ids": ["C2", "C3"]
+  },
+  "Q463": {
+    "notes": "C2 ('hoac') directly grounded in 30/2018/tt-bnnptnt::d3::k16.",
+    "claim_updates": {
+      "C2": {
+        "supporting_chunk_ids": ["30/2018/tt-bnnptnt::d3::k16"],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q471": {
+    "notes": "Verified exception chunk 98/2020/tt-btc::d25::k2."
+  },
+  "Q473": {
+    "notes": "Verified C2 negative-scope note preserved as abstention per Principle 4."
+  },
+  "Q475": {
+    "notes": "Verified d5::k3::po + d5::k7::pa + d5::k11::pc reversing on no-entry street; expressway k8::pa exclusion outside Question Scope.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q478": {
+    "notes": "Verified C2 installment-vehicle & Art 7,9 abstention preserved per Principle 4."
+  },
+  "Q480": {
+    "notes": "Verified no relevant exception; surrounding context exceptions unrelated; marked C2 sibling-offense comparison note optional.",
+    "claim_updates": {
+      "C2": {
+        "is_required": false
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q481": {
+    "notes": "Verified d13::k1::pa..pd mandatory staffing positions; d13::k4::pc online-trading exception unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q482": {
+    "notes": "Verified multi-article mapping; dropped C3 interest-bearing entities comparison (24/2016/nđ-cp::d11::k2::pa) outside Question Scope (d11::k2::pb) and cleaned golden_answer Section 3.",
+    "drop_claim_ids": ["C3"],
+    "golden_answer": "1. Kết luận: Đối tượng không được Kho bạc Nhà nước trả lãi gồm tồn quỹ ngân sách các cấp và tiền gửi của các đơn vị, tổ chức có nguồn gốc từ ngân sách nhà nước.\n2. Căn cứ pháp lý: [Văn bản: 18/2020/tt-btc, Điều 14] - Khoản 2 Điều 14; [Văn bản: 24/2016/nđ-cp, Điều 11] - Điểm b Khoản 2 Điều 11.\n3. Phân tích chi tiết: Thông tư 18/2020/TT-BTC dẫn chiếu sang Nghị định 24/2016/NĐ-CP."
+  },
+  "Q484": {
+    "notes": "Recognized genuine transit-trade licensing exceptions (automatic-license & direct-transit exemptions) in 69/2018/nđ-cp::d18::k1::pa for C1 and C2.",
+    "exception_chunk_ids": ["69/2018/nđ-cp::d18::k1::pa"],
+    "has_exception": true,
+    "exception_in_answer": true,
+    "claim_updates": {
+      "C1": {
+        "supporting_chunk_ids": ["69/2018/nđ-cp::d18::k1::pa", "69/2018/nđ-cp::d18::k1::pb"],
+        "evidence_status": "matched",
+        "is_exception": true
+      },
+      "C2": {
+        "supporting_chunk_ids": ["69/2018/nđ-cp::d18::k1::pa", "69/2018/nđ-cp::d18::k1::pb", "69/2018/nđ-cp::d18::k4"],
+        "evidence_status": "matched",
+        "is_exception": true
+      }
+    },
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q491": {
+    "notes": "Verified d8::k1, d8::k2::pc, d8::k5 after fixing word-boundary bug on 'tai khoan 06'."
+  },
+  "Q492": {
+    "notes": "Dropped C4 military-flag comparison (109/2009/nđ-cp::d12::k1) outside police-flag Question Scope (d12::k2) and cleaned golden_answer Section 3.",
+    "drop_claim_ids": ["C4"],
+    "golden_answer": "1. Kết luận: Cờ hình tam giác cân, đáy 27 cm, cao 37 cm, nền xanh lục, hai cạnh bên có tua vàng dài 4 cm; giữa cờ thêu mũi tên dài 23,5 cm và Công an hiệu màu vàng; cán cờ cao 50 cm, đường kính 1,5 cm.\n2. Căn cứ pháp lý: [Văn bản: 109/2009/nđ-cp, Điều 12] - Khoản 2 Điều 12.\n3. Phân tích chi tiết: Mẫu cờ này dùng chung cho xe Công an làm nhiệm vụ khẩn cấp. Đầu mũi tên dài 5 cm, rộng 3 cm, bản mũi tên rộng 0,5 cm."
+  },
+  "Q493": {
+    "notes": "Verified whole-article 18/2016/tt-bnnptnt::d17 (2 clauses) + 18/2015::d16, d17.",
+    "verified_large_set": true,
+    "clear_review_reasons": ["article_level_fallback"]
+  },
+  "Q494": {
+    "notes": "Dropped C2 provincial submission-procedure detail (141/2020/nđ-cp::d7::k3,k4) outside principles Question Scope (d7::k1) and cleaned golden_answer Section 3.",
+    "drop_claim_ids": ["C2"],
+    "golden_answer": "1. Kết luận: Chỉ tiêu cử tuyển được xác định theo từng năm, được cơ quan có thẩm quyền giao theo từng ngành nghề, trình độ đào tạo, và do Ủy ban nhân dân cấp xã xây dựng, đề xuất.\n2. Căn cứ pháp lý: [Văn bản: 141/2020/nđ-cp, Điều 7] - Khoản 1 Điều 7.\n3. Phân tích chi tiết: Theo Điểm a và Điểm b Khoản 1 Điều 7, chỉ tiêu cử tuyển được xác định hằng năm, giao theo ngành nghề và trình độ đào tạo, do Ủy ban nhân dân cấp xã xây dựng và đề xuất."
+  },
+  "Q497": {
+    "notes": "Added 04/2019/tt-bkhcn::d6::k2::pa to core and C3 to support warehouse broken-package label details; C2 abstention preserved per Principle 4.",
+    "core_chunk_ids": [
+      "04/2019/tt-bkhcn::d6::k1",
+      "04/2019/tt-bkhcn::d6::k2",
+      "04/2019/tt-bkhcn::d6::k2::pa"
+    ],
+    "claim_updates": {
+      "C3": {
+        "supporting_chunk_ids": [
+          "04/2019/tt-bkhcn::d6::k2",
+          "04/2019/tt-bkhcn::d6::k2::pa"
+        ],
+        "evidence_status": "matched"
+      }
+    }
+  },
+  "Q498": {
+    "notes": "Verified d2::k5 industrial sub-zone definition; d2::k1,k7 exceptions unrelated.",
+    "clear_review_reasons": ["exception_relevance_needs_review"]
+  },
+  "Q500": {
+    "notes": "Verified exception chunks 01/2012/tt-bng::d10::k1,k2."
+  }
+}

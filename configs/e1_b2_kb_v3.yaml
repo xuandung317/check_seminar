@@ -1,0 +1,39 @@
+# E1 Policy B2: Legal Structure-Aware Adaptive Budget trên index kb_v3
+experiment_name: "e1_b2_kb_v3"
+index_config: configs/kb_v3.yaml
+
+retrieval:
+  top_k_chunks: 40
+  top_k_articles: 4  # Cung cấp đủ 4 Điều ứng viên cho adaptive_max_articles.hard=4 và đồng bộ với B0/B1
+  fusion_mode: rrf
+  rrf_k: 60
+  aggregation_strategy: max
+  enable_reranker: true
+  reranker_model_name: BAAI/bge-reranker-v2-m3
+  reranker_batch_size: 16
+  rerank_top_n: 20
+
+context_budgeting:
+  policy_name: "B2"
+  adaptive_budgets:
+    easy: 270
+    medium: 380
+    hard: 480
+  adaptive_max_articles:
+    easy: 2
+    medium: 3
+    hard: 4
+
+generation:
+  engine_type: "hf_baseline"
+  model_name: "Qwen/Qwen2.5-7B-Instruct"
+  torch_dtype: "float16"
+  batch_size: 1
+  use_vllm: false
+  use_paged_attention: false
+  max_new_tokens: 512
+  max_input_tokens: 4096
+  temperature: 0.0
+  do_sample: false
+  use_cache: true
+  expand_full_article: false

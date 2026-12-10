@@ -16,6 +16,7 @@ class GenerationConfig:
     use_vllm: bool = False
     use_paged_attention: bool = False
     max_new_tokens: int = 256
+    max_input_tokens: int = 4096              # Hard cap on total prompt tokens after chat template
     temperature: float = 0.1
     do_sample: bool = False
     use_cache: bool = True                    # Standard HF KV Cache
@@ -46,6 +47,8 @@ class GenerationResult:
     total_generation_ms: float = 0.0          # Total LLM time (TTFT + Decode)
     tokens_per_sec: float = 0.0               # Output throughput (tokens/s)
     prompt_tokens: int = 0                    # Input context length in tokens
+    input_tokens_pre_truncation: int = 0      # Input tokens before model hard-cap truncation
+    was_truncated: bool = False               # True when input exceeded model hard cap
     completion_tokens: int = 0                # Generated answer length in tokens
     input_preparation_ms: float = 0.0        # Chat template + tokenization before generate() starts
     finish_reason: str = ""                  # "stop" (EOS) | "length" (hit max_new_tokens); empty on error

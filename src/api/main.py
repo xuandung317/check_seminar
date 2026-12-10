@@ -31,7 +31,7 @@ def get_pipeline() -> ParetoRAGPipeline:
 
 class QueryRequest(BaseModel):
     query: str = Field(..., description="Câu hỏi pháp lý tiếng Việt")
-    top_k: int = Field(default=3, ge=1, le=10, description="Số điều luật cần truy xuất")
+    top_k: Optional[int] = Field(default=None, ge=1, le=10, description="Số điều luật cần truy xuất (mặc định theo YAML)")
 
 
 class QueryResponse(BaseModel):
@@ -42,6 +42,7 @@ class QueryResponse(BaseModel):
     ttft_ms: float
     decode_time_ms: float
     prompt_tokens: int
+    was_truncated: bool = False
     completion_tokens: int
     finish_reason: str
     vram_peak_mb: float
@@ -51,6 +52,7 @@ class QueryResponse(BaseModel):
     engine_type: str
     model_name: str
     citations: List[Dict[str, Any]]
+    context_budgeting: Dict[str, Any] = Field(default_factory=dict)
     latency_breakdown: Dict[str, float]
 
 

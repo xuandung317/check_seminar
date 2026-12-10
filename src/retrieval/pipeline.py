@@ -2,11 +2,12 @@ import logging
 import time
 from typing import Any, Dict, List, Optional
 from src.ingestion.config import IngestionConfig
+from src.kb.schemas import KBChunk
 from src.retrieval.aggregator import ChunkToArticleAggregator
 from src.retrieval.config import RetrievalConfig
 from src.retrieval.hybrid_retriever import HybridRetriever
 from src.retrieval.reranker import CrossEncoderReranker
-from src.retrieval.schemas import RetrievalResult
+from src.retrieval.schemas import RetrievalResult, RetrievedArticle
 
 logger = logging.getLogger(__name__)
 
@@ -76,3 +77,9 @@ class LegalRetrievalPipeline:
             qdrant_ms=round(timings["qdrant_ms"], 2),
             aggregation_ms=round(aggregation_ms, 2),
         )
+
+    def fetch_article_chunks(self, articles: List[RetrievedArticle]) -> Dict[str, KBChunk]:
+        """Lấy đủ các chunk anh em/cha cho các Điều đã truy xuất để phục vụ parent expansion."""
+        if not articles or not hasattr(self.retriever, "fetch_article_chunks"):
+            return {}
+        return self.retriever.fetch_article_chunks(articles)

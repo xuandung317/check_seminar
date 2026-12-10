@@ -1,0 +1,2895 @@
+{
+  "qa_path": "results\\e1_e2_dataset_prep\\golden_qa_annotated_all.json",
+  "total_questions": 500,
+  "layer1_passed": true,
+  "layer1": {
+    "duplicate_ids": [],
+    "orphan_chunks": [],
+    "invalid_chunk_id_formats": [],
+    "duplicate_required_chunks": [],
+    "empty_claims": [],
+    "empty_citations": [],
+    "cer_self_test_failures": [],
+    "default_mapping_violations": [],
+    "dev_test_article_overlap": [],
+    "unique_article_count": 448,
+    "article_text_inconsistencies": [],
+    "corpus_checked": false,
+    "corpus_status": "skipped_missing_corpus_file (cross_item_consistency_checked)",
+    "corpus_mismatches": []
+  },
+  "layer2": {
+    "sec3_drift_count": 126,
+    "sec3_drift_breakdown": {
+      "out_of_scope_excluded": 126
+    },
+    "sec3_leaked_required_count": 0,
+    "sec3_drift_items": [
+      {
+        "id": "Q006",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "10:3",
+          "10:8",
+          "10:9"
+        ],
+        "drifted_extra_clauses": [
+          "10:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu chỉ làm hư hỏng biển báo thì theo Khoản 2 bị phạt từ 1.000.000 đồng đến 3.000.000 đồng"
+        ],
+        "question": "Đập phá biển báo “khu vực biên giới” bị phạt thế nào?"
+      },
+      {
+        "id": "Q008",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "32:1"
+        ],
+        "drifted_extra_clauses": [
+          "32:2",
+          "32:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khoản 2 cho phép Trưởng Văn phòng Thừa phát lại giao thư ký nghiệp vụ tống đạt, trừ khi các bên thỏa thuận phải do Thừa phát lại thực hiện",
+          "Khoản 3: Văn phòng chịu trách nhiệm và bồi thường thiệt hại (nếu có) khi tống đạt thiếu chính xác, sai thủ tục, sai thời hạn."
+        ],
+        "question": "Thừa phát lại được tống đạt những giấy tờ, hồ sơ, tài liệu nào?"
+      },
+      {
+        "id": "Q011",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "8:2b"
+        ],
+        "drifted_extra_clauses": [
+          "8:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với hành vi thực hiện tuyển sinh không đúng đề án tuyển sinh đã công bố tại Điểm b Khoản 3, bị phạt từ 30.000.000 đồng đến 40.000.000 đồng."
+        ],
+        "question": "Mức phạt khi không thực hiện đúng quy trình tuyển sinh theo quy định của pháp luật là bao nhiêu?"
+      },
+      {
+        "id": "Q012",
+        "split": "test",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "28:2"
+        ],
+        "drifted_extra_clauses": [
+          "28:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khoản 1 bổ sung rằng tổ chức thực hiện trợ giúp pháp lý bố trí nơi tiếp tại trụ sở hoặc tại địa điểm khác ngoài trụ sở, bảo đảm điều kiện để việc trình bày yêu cầu được dễ dàng, thuận lợi."
+        ],
+        "question": "Tại trụ sở tổ chức trợ giúp pháp lý thì có cần niêm yết lịch và nội quy không?"
+      },
+      {
+        "id": "Q013",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "5:6b",
+          "5:11c"
+        ],
+        "drifted_extra_clauses": [
+          "5:7"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu quay đầu xe gây tai nạn giao thông thì theo Điểm a Khoản 7 bị phạt từ 10.000.000 đồng đến 12.000.000 đồng."
+        ],
+        "question": "Mức phạt khi quay đầu xe ô tô trên đường cao tốc"
+      },
+      {
+        "id": "Q014",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "16:2c"
+        ],
+        "drifted_extra_clauses": [
+          "16:1"
+        ],
+        "drifted_extra_points": [
+          "16:k2:pd"
+        ],
+        "drifted_sentences": [
+          "Điểm d Khoản 2 bổ sung: dự án đáp ứng điều kiện hưởng các mức ưu đãi khác nhau được áp dụng mức ưu đãi cao nhất",
+          "Đối tượng được ưu đãi theo Điểm a, b Khoản 1 gồm dự án thuộc ngành, nghề ưu đãi theo Phụ lục I và dự án tại địa bàn khó khăn theo Phụ lục II Nghị định."
+        ],
+        "question": "Dự án thuộc ngành nghề ưu đãi đầu tư tại địa bàn khó khăn được hưởng ưu đãi như thế nào?"
+      },
+      {
+        "id": "Q021",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "35:3"
+        ],
+        "drifted_extra_clauses": [
+          "35:1",
+          "35:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Hồ sơ này khác với hồ sơ cấp mới tại Khoản 1 (đơn Mẫu số 03, quyết định thành lập, danh sách chuyên gia, tài liệu thuyết minh phương pháp) và hồ sơ sửa đổi, bổ sung tại Khoản 2 (đơn Mẫu số 04)."
+        ],
+        "question": "Hồ sơ cấp lại Giấy chứng nhận đủ điều kiện hoạt động dịch vụ đánh giá công nghệ bao gồm những giấy tờ gì?"
+      },
+      {
+        "id": "Q027",
+        "split": "test",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "9:2"
+        ],
+        "drifted_extra_clauses": [
+          "9:3",
+          "9:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khoản 3 bổ sung nội dung hỗ trợ tối đa 100% kinh phí, không quá 12 tháng đối với các nội dung tại điểm a, b, h và i khoản 1."
+        ],
+        "question": "Quy mô của tổ chức trưng bày, giới thiệu và xuất khẩu hàng hóa qua gian hàng chung trên sàn giao dịch thương mại điện tử được quy định như thế nào?"
+      },
+      {
+        "id": "Q028",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "2:1"
+        ],
+        "drifted_extra_clauses": [
+          "2:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khái niệm này khác với chuyến bay chuyên cơ tại Khoản 2, là chuyến bay được cơ quan nhà nước có thẩm quyền xác nhận hoặc thông báo theo Nghị định số 03/2009/NĐ-CP."
+        ],
+        "question": "Chuyến bay công vụ được định nghĩa như thế nào?"
+      },
+      {
+        "id": "Q033",
+        "split": "dev",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "321:6"
+        ],
+        "drifted_extra_clauses": [
+          "321:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khoản 1 cũng cho phép bên thế chấp khai thác công dụng, hưởng hoa lợi, lợi tức từ tài sản thế chấp, trừ trường hợp hoa lợi, lợi tức cũng là tài sản thế chấp theo thỏa thuận."
+        ],
+        "question": "Có được cho thuê ô tô đang bị thế chấp cho ngân hàng không?"
+      },
+      {
+        "id": "Q036",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:1"
+        ],
+        "drifted_extra_clauses": [
+          "3:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khái niệm này phân biệt với \"nhiệm vụ ngân sách hỗ trợ\" tại Khoản 2, là nhiệm vụ được triển khai bằng nhiều nguồn vốn, trong đó chỉ có một phần ngân sách nhà nước."
+        ],
+        "question": "Nhiệm vụ khoa học và công nghệ sử dụng toàn bộ ngân sách nhà nước được quy định như thế nào?"
+      },
+      {
+        "id": "Q037",
+        "split": "test",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "206:1"
+        ],
+        "drifted_extra_clauses": [
+          "206:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Theo Khoản 3, trong thời gian tạm ngừng, doanh nghiệp vẫn phải nộp đủ thuế, bảo hiểm xã hội, bảo hiểm y tế, bảo hiểm thất nghiệp còn nợ và tiếp tục thanh toán các khoản nợ, hoàn thành hợp đồng đã ký, trừ trường hợp có thỏa thuận khác."
+        ],
+        "question": "Công ty thông báo việc tạm ngừng kinh doanh cho cơ quan đăng ký kinh doanh trước 7 ngày làm việc có được không?"
+      },
+      {
+        "id": "Q042",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "5:2g"
+        ],
+        "drifted_extra_clauses": [
+          "5:11"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu hành vi này gây tai nạn giao thông, theo Điểm c Khoản 11, người vi phạm bị tước quyền sử dụng Giấy phép lái xe từ 02 tháng đến 04 tháng (điểm g khoản 2 nằm trong danh sách này)."
+        ],
+        "question": "Mức phạt khi đỗ xe ô tô ngược với chiều lưu thông của làn đường ?"
+      },
+      {
+        "id": "Q047",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "5:3r"
+        ],
+        "drifted_extra_clauses": [
+          "5:11"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu hành vi này gây tai nạn giao thông, theo Điểm c Khoản 11, người vi phạm còn bị tước quyền sử dụng Giấy phép lái xe từ 02 tháng đến 04 tháng (điểm r khoản 3 nằm trong danh sách này)."
+        ],
+        "question": "Mức phạt khi điều khiển xe ô tô trong hầm đường bộ không bật đèn cốt là bao nhiêu?"
+      },
+      {
+        "id": "Q053",
+        "split": "test",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "26:1"
+        ],
+        "drifted_extra_clauses": [
+          "26:8",
+          "26:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Hình thức đình chỉ hoạt động tại khoản 8 chỉ áp dụng cho vi phạm tại các khoản 5, 6, 7, không áp dụng cho hành vi này."
+        ],
+        "question": "Mức xử phạt khi tổ chức quan trắc không báo cáo kết quả hoạt động hằng năm cho cơ quan có thẩm quyền được quy định như thế nào?"
+      },
+      {
+        "id": "Q054",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:3"
+        ],
+        "drifted_extra_clauses": [
+          "3:2",
+          "3:4"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Để phân biệt, cùng Điều này quy định: dụng cụ (khoản 2) là tài sản không đủ tiêu chuẩn tài sản cố định mà người lao động sử dụng để tác động, biến đổi vật liệu thành sản phẩm (kìm, búa, cờ lê, quần áo bảo hộ...); máy móc thiết bị (khoản 4) là công cụ lao động thuộc tài sản cố định hữu hình và vô hình (không gồm nhà xưởng và quyền sử dụng đất) dùng để biến đổi vật liệu thành sản phẩm"
+        ],
+        "question": "Vật liệu trong ngành tài nguyên môi trường là gì?"
+      },
+      {
+        "id": "Q058",
+        "split": "dev",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "11:6"
+        ],
+        "drifted_extra_clauses": [
+          "11:9",
+          "11:10",
+          "11:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Hình thức xử phạt bổ sung (đình chỉ hoạt động giáo dục từ 06 tháng đến 12 tháng) tại khoản 9 và các biện pháp khắc phục hậu quả tại khoản 10 chỉ áp dụng cho các khoản khác (khoản 2, 3, 4, 5, 7, 8), không đề cập đến hành vi tại khoản 6."
+        ],
+        "question": "Mức phạt đối với hành vi xây dựng chương trình đào tạo các trình độ của giáo dục đại học không đúng quy định là bao nhiêu?"
+      },
+      {
+        "id": "Q061",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "5:1"
+        ],
+        "drifted_extra_clauses": [
+          "5:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khoản 2 bổ sung nội dung bảo trì (bảo dưỡng thường xuyên, sửa chữa định kỳ, đột xuất, bổ sung báo hiệu...) và giao Bộ trưởng Bộ Giao thông vận tải quy định chi tiết."
+        ],
+        "question": "Tổ chức quản lý kết cấu hạ tầng đường thủy nội địa được quy định như thế nào?"
+      },
+      {
+        "id": "Q067",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:17"
+        ],
+        "drifted_extra_clauses": [
+          "3:1",
+          "3:18"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Để hiểu đầy đủ, khoản 1 cùng Điều giải thích hàng đóng gói sẵn là hàng hóa được định lượng theo đơn vị đo khối lượng, thể tích, diện tích, chiều dài hoặc số đếm, được đóng gói và ghi định lượng trên nhãn hàng hóa mà không có sự chứng kiến của bên mua",
+          "Phân biệt với khoản 18: cơ sở nhập khẩu hàng đóng gói sẵn là tổ chức, cá nhân nhập khẩu hoặc ủy thác nhập khẩu hàng đóng gói sẵn."
+        ],
+        "question": "Cơ sở sản xuất hàng đóng gói sẵn là gì?"
+      },
+      {
+        "id": "Q068",
+        "split": "dev",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "46:1"
+        ],
+        "drifted_extra_clauses": [
+          "46:2",
+          "46:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Theo khoản 1 Điều 46: (a) cơ quan, tổ chức có nhu cầu bổ nhiệm công chức lãnh đạo, quản lý phải trình cơ quan có thẩm quyền bổ nhiệm bằng văn bản về chủ trương, số lượng, nguồn nhân sự và dự kiến phân công công tác đối với nhân sự được dự kiến bổ nhiệm; (b) cấp có thẩm quyền xem xét, quyết định về chủ trương bổ nhiệm chậm nhất sau 10 ngày kể từ ngày nhận được đề nghị; (c) chậm nhất sau 15 ngày kể từ ngày có văn bản đồng ý về chủ trương, người đứng đầu cơ quan, tổ chức phải tiến hành quy trình lựa chọn nhân sự theo quy định (quy trình 5 bước với nguồn tại chỗ tại khoản 2, hoặc quy trình với nguồn từ nơi khác tại khoản 3)."
+        ],
+        "question": "Xin chủ trương bổ nhiệm công chức giữ chức vụ lãnh đạo, quản lý thuộc thẩm quyền quản lý của Bộ, ngành, địa phương được quy định như thế nào?"
+      },
+      {
+        "id": "Q073",
+        "split": "dev",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "7:6c",
+          "7:8"
+        ],
+        "drifted_extra_clauses": [
+          "7:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Ngoài ra, khoản 8 quy định biện pháp khắc phục hậu quả: buộc khôi phục lại tình trạng ban đầu đối với hành vi tại các khoản 1 đến 7 Điều này."
+        ],
+        "question": "Mức phạt đối với hành vi lấn, chiếm rừng phòng hộ có diện tích từ 12.000 m2 đến dưới 15.000 m2 được quy định như thế nào?"
+      },
+      {
+        "id": "Q075",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "141:3"
+        ],
+        "drifted_extra_clauses": [
+          "141:4"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Ngoài ra, theo khoản 4, người đại diện phải thông báo cho bên giao dịch biết về phạm vi đại diện của mình."
+        ],
+        "question": "Một người có được đại diện cho cả hai bên trong hợp đồng chuyển nhượng vốn?"
+      },
+      {
+        "id": "Q078",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "24:None",
+          "24:1a",
+          "24:2"
+        ],
+        "drifted_extra_clauses": [],
+        "drifted_extra_points": [
+          "24:k1:pd"
+        ],
+        "drifted_sentences": [
+          "Chỉ Điểm d (điều dưỡng viên, kỹ thuật viên) cho phép thực hành tại cơ sở khám bệnh, chữa bệnh nói chung"
+        ],
+        "question": "Thực hành tại phòng khám tư có được cấp giấy chứng nhận hành nghề khám chữa bệnh cho bác sĩ?"
+      },
+      {
+        "id": "Q081",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:None",
+          "3:24",
+          "3:25"
+        ],
+        "drifted_extra_clauses": [
+          "3:7"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Theo Khoản 7, mẫu vật bao gồm động vật, thực vật còn sống hay đã chết, trứng, ấu trùng, bộ phận, dẫn xuất của loài."
+        ],
+        "question": "Vật dụng cá nhân, vật dụng hộ gia đình có nguồn gốc động vật, thực vật hoang dã là gì?"
+      },
+      {
+        "id": "Q091",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "31:None",
+          "31:1d"
+        ],
+        "drifted_extra_clauses": [
+          "31:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Mức phạt tiền thấp nhất trong điều này là từ 5.000.000 đồng đến 10.000.000 đồng (Khoản 2), áp dụng cho các hành vi khác như phát hiện tiền giả nhưng không thu giữ, phát hiện tiền nghi giả nhưng không tạm giữ, không lập biên bản hoặc không đóng dấu, bấm lỗ theo quy định"
+        ],
+        "question": "Không giao nộp tiền giả thì bị phạt 500 nghìn có đúng quy định không?"
+      },
+      {
+        "id": "Q092",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "1:None",
+          "20:11",
+          "20:4"
+        ],
+        "drifted_extra_clauses": [
+          "1:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Tuy nhiên, theo Khoản 5, Thẻ có thể bị thu hồi nếu luật sư không hành nghề luật sư trong thời hạn năm năm liên tục sau khi được cấp Thẻ hoặc thuộc các trường hợp khác tại khoản này."
+        ],
+        "question": "Thẻ luật sư có thời hạn không?"
+      },
+      {
+        "id": "Q093",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "11:None",
+          "11:2"
+        ],
+        "drifted_extra_clauses": [
+          "11:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Theo Khoản 1, chủ phương tiện phải nộp tiền vào tài khoản thu phí (nộp trực tiếp, liên thông tài khoản ngân hàng hoặc hình thức khác) để sử dụng dịch vụ thu phí điện tử không dừng."
+        ],
+        "question": "Có được đi vào làn ETC nếu tài khoản thu phí hết tiền không?"
+      },
+      {
+        "id": "Q097",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "5:None",
+          "5:1",
+          "5:2"
+        ],
+        "drifted_extra_clauses": [
+          "5:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Theo Khoản 3, thẩm quyền phạt tiền đối với tổ chức gấp 02 lần thẩm quyền đối với cá nhân."
+        ],
+        "question": "Tổ chức vi phạm hành chính trong lĩnh vực thể thao bị phạt tối đa bao nhiêu tiền?"
+      },
+      {
+        "id": "Q101",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "20:2c",
+          "20:6"
+        ],
+        "drifted_extra_clauses": [
+          "20:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Hình thức tước Giấy phép lái xe (Khoản 5) không áp dụng cho hành vi này."
+        ],
+        "question": "Mức phạt hành vi lôi kéo bùn, đất, cát, nguyên liệu, vật liệu gây mất an toàn giao thông và vệ sinh môi trường đối với xe ô tô"
+      },
+      {
+        "id": "Q111",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "16:6"
+        ],
+        "drifted_extra_clauses": [
+          "16:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Dễ nhầm với phương thức đặt hàng (Khoản 5) có tỷ lệ tạm ứng 60%, cấp tiếp 30%."
+        ],
+        "question": "Thanh toán, cấp kinh phí đối với phương thức đấu thầu cung ứng dịch vụ công ích thủy lợi được quy định như thế nào?"
+      },
+      {
+        "id": "Q112",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "630:3",
+          "630:1"
+        ],
+        "drifted_extra_clauses": [
+          "630:4"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Trường hợp di chúc văn bản không công chứng, chứng thực vẫn hợp pháp theo Khoản 4 không áp dụng cho người không biết chữ."
+        ],
+        "question": "Di chúc của người không biết chữ có bắt buộc phải công chứng hay chứng thực không?"
+      },
+      {
+        "id": "Q122",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "36:1"
+        ],
+        "drifted_extra_clauses": [
+          "36:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Điều kiện đối với thủy thủ trực ca AB cao hơn (Khoản 2)."
+        ],
+        "question": "Được cấp Giấy chứng nhận khả năng chuyên môn thủy thủ trực ca OS cần điều kiện gì?"
+      },
+      {
+        "id": "Q123",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "15:3o"
+        ],
+        "drifted_extra_clauses": [
+          "15:8",
+          "15:9"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Hành vi tại điểm o không thuộc danh sách bị tước quyền sử dụng thẻ công chứng viên (Khoản 8) và không kèm biện pháp khắc phục hậu quả (Khoản 9)."
+        ],
+        "question": "Xử phạt công chứng viên không tiến hành xác minh khi có yêu cầu xác minh của người cần công chứng bao nhiêu?"
+      },
+      {
+        "id": "Q124",
+        "split": "test",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "35:1"
+        ],
+        "drifted_extra_clauses": [
+          "35:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Quy định về đơn phương đình chỉ hợp đồng khi không đóng tiếp phí (Khoản 2–4) chỉ đặt ra với trường hợp đóng phí nhiều lần."
+        ],
+        "question": "Đóng phí bảo hiểm nhân thọ một lần có được không?"
+      },
+      {
+        "id": "Q125",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "4:9"
+        ],
+        "drifted_extra_clauses": [
+          "4:12",
+          "4:13"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với \"hình thức kế toán\" (Khoản 12) là mẫu sổ, trình tự, phương pháp ghi sổ và \"phương pháp kế toán\" (Khoản 13) là cách thức, thủ tục thực hiện công việc kế toán."
+        ],
+        "question": "Thế nào là chế độ kế toán theo quy định cũ?"
+      },
+      {
+        "id": "Q134",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "66:2a"
+        ],
+        "drifted_extra_clauses": [
+          "66:8",
+          "66:3",
+          "66:7",
+          "66:9"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Hình thức tước Giấy phép lái tàu (Khoản 8) chỉ áp dụng cho vi phạm từ Khoản 3 đến Khoản 7, nên không áp dụng cho hành vi này; biện pháp buộc đưa người, hàng hóa ra khỏi đầu máy (Khoản 9) chỉ dành cho điểm b Khoản 2."
+        ],
+        "question": "Người lái tàu rời khỏi vị trí lái máy xử phạt thế nào?"
+      },
+      {
+        "id": "Q151",
+        "split": "dev",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "6:1"
+        ],
+        "drifted_extra_clauses": [
+          "6:2",
+          "6:4"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu hoàn toàn không thông báo đến cơ quan có thẩm quyền thì bị phạt nặng hơn, từ 3.000.000 đồng đến 5.000.000 đồng (Khoản 2)",
+          "Hình thức đình chỉ hoạt động chỉ áp dụng cho hành vi tại Khoản 4."
+        ],
+        "question": "Thông báo không đủ nội dung sau khi được lựa chọn thực hiện đề án quy hoạch tài nguyên nước bị phạt thế nào?"
+      },
+      {
+        "id": "Q155",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "14:3đ"
+        ],
+        "drifted_extra_clauses": [
+          "14:9",
+          "14:5",
+          "14:8"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Các biện pháp khắc phục hậu quả tại Khoản 9 chỉ áp dụng cho vi phạm thuộc Khoản 5 đến Khoản 8, không áp dụng cho vi phạm tại Khoản 3."
+        ],
+        "question": "Thu lãi nợ quá hạn không đúng quy định thì bị phạt bao nhiêu tiền?"
+      },
+      {
+        "id": "Q156",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "6:3g"
+        ],
+        "drifted_extra_clauses": [
+          "6:10"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khoản 10 không quy định hình thức tước quyền sử dụng Giấy phép lái xe đối với hành vi tại điểm g Khoản 3."
+        ],
+        "question": "Mức phạt đối với hành vi điều khiển xe máy đi qua dải phân cách cố định ở giữa hai phần đường"
+      },
+      {
+        "id": "Q162",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "21:1c"
+        ],
+        "drifted_extra_clauses": [
+          "21:5",
+          "21:6"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Hình thức xử phạt bổ sung (Khoản 5) và biện pháp khắc phục hậu quả (Khoản 6) không áp dụng cho hành vi tại điểm c Khoản 1."
+        ],
+        "question": "Mức phạt đối với hành vi không báo cáo định kỳ kết quả hoạt động đánh giá sự phù hợp đã đăng ký được quy định như thế nào?"
+      },
+      {
+        "id": "Q163",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "5:1",
+          "5:3"
+        ],
+        "drifted_extra_clauses": [
+          "5:2",
+          "5:4",
+          "5:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Doanh nghiệp viễn thông cung cấp các dịch vụ trên không thuộc diện hưởng giá cước mà được hưởng mức hỗ trợ theo Khoản 2, Khoản 4 và Khoản 5."
+        ],
+        "question": "Ai được hưởng giá cước dịch vụ viễn thông công ích khẩn cấp được quy định ra sao?"
+      },
+      {
+        "id": "Q166",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:4"
+        ],
+        "drifted_extra_clauses": [
+          "3:3",
+          "3:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với điểm khoáng sản (Khoản 3), là phát hiện có chất lượng phù hợp yêu cầu khai thác hiện tại nhưng chưa rõ quy mô, và với thân khoáng sản (Khoản 5) có kích thước, chất lượng đáp ứng yêu cầu khai thác, chế biến."
+        ],
+        "question": "Biểu hiện khoáng sản là gì?"
+      },
+      {
+        "id": "Q171",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "6:3đ"
+        ],
+        "drifted_extra_clauses": [
+          "6:10",
+          "6:8"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Không xử phạt nếu việc đi thành đoàn được cơ quan có thẩm quyền cấp phép; Khoản 10 không quy định hình thức phạt bổ sung cho hành vi này",
+          "Cần phân biệt với điều khiển xe thành nhóm từ 02 xe trở lên chạy quá tốc độ (điểm d Khoản 8), bị phạt từ 6.000.000 đồng đến 8.000.000 đồng."
+        ],
+        "question": "Điều khiển xe máy thành đoàn gây cản trở giao thông bị phạt bao nhiêu?"
+      },
+      {
+        "id": "Q176",
+        "split": "dev",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "590:2"
+        ],
+        "drifted_extra_clauses": [
+          "590:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khoản tiền này được bồi thường thêm ngoài các thiệt hại vật chất tại Khoản 1"
+        ],
+        "question": "Mức bồi thường bù đắp tổn thất về tinh thần tối đa là bao nhiêu?"
+      },
+      {
+        "id": "Q178",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "8:3c"
+        ],
+        "drifted_extra_clauses": [
+          "8:4"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với hành vi không thực hiện các quy định về phát bưu gửi (điểm a Khoản 4), bị phạt nặng hơn, từ 3.000.000 đồng đến 5.000.000 đồng"
+        ],
+        "question": "Thực hiện không đúng quy định về phát bưu gửi bị phạt bao nhiêu?"
+      },
+      {
+        "id": "Q183",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "5:7a",
+          "5:11c"
+        ],
+        "drifted_extra_clauses": [
+          "5:2",
+          "5:6"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu quay đầu xe trái quy định nhưng chưa gây tai nạn thì mức phạt thấp hơn và tùy vị trí, ví dụ trong khu dân cư phạt từ 400.000 đồng đến 600.000 đồng (điểm i Khoản 2), trên đường cao tốc phạt từ 6.000.000 đồng đến 8.000.000 đồng (điểm b Khoản 6)."
+        ],
+        "question": "Mức phạt khi quay đầu xe ô tô không đúng quy định gây tai nạn giao thông"
+      },
+      {
+        "id": "Q191",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "19:2b"
+        ],
+        "drifted_extra_clauses": [
+          "19:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Mức này áp dụng chung cho karaoke, quầy bar và các hình thức vui chơi giải trí khác quá giờ được phép; riêng vũ trường hoạt động quá giờ bị phạt nặng hơn, từ 10.000.000 đồng đến 15.000.000 đồng (Điểm b Khoản 3)"
+        ],
+        "question": "Hoạt động karaoke quá giờ được phép bị phạt bao nhiêu?"
+      },
+      {
+        "id": "Q194",
+        "split": "dev",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "8:2a",
+          "8:4a",
+          "8:5"
+        ],
+        "drifted_extra_clauses": [
+          "8:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với hành vi tổ chức du lịch, tham quan trong rừng không được chủ rừng cho phép, chỉ bị phạt 1.000.000 đồng đến 5.000.000 đồng (Khoản 1)"
+        ],
+        "question": "Mức phạt đối với hành vi tổ chức các dịch vụ, kinh doanh trong rừng mà không được phép của chủ rừng được quy định như thế nào?"
+      },
+      {
+        "id": "Q208",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "12:1",
+          "12:2"
+        ],
+        "drifted_extra_clauses": [
+          "12:5",
+          "12:6"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khoản 2 đến Khoản 5 cụ thể hóa theo từng loại gói thầu; ví dụ gói thầu thuốc generic, thuốc đạt tiêu chí Nhóm 1 được dự thầu Nhóm 1, 2 và 5, còn thuốc không đạt tiêu chí Nhóm 1 đến Nhóm 4 chỉ được dự thầu Nhóm 5",
+          "Thuốc nước ngoài gia công, chuyển giao công nghệ tại Việt Nam có quy định riêng tại Khoản 6."
+        ],
+        "question": "Nguyên tắc dự thầu của các nhóm thuốc trong gói thầu được quy định như thế nào?"
+      },
+      {
+        "id": "Q221",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "5:5c",
+          "5:11c"
+        ],
+        "drifted_extra_clauses": [
+          "5:7",
+          "5:8"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu đi ngược chiều gây tai nạn giao thông thì phạt từ 10.000.000 đồng đến 12.000.000 đồng (Điểm a Khoản 7); đi ngược chiều trên đường cao tốc phạt từ 16.000.000 đồng đến 18.000.000 đồng và tước Giấy phép lái xe từ 05 tháng đến 07 tháng (Điểm a Khoản 8, Điểm đ Khoản 11)."
+        ],
+        "question": "Mức phạt khi điều khiển xe ô tô đi ngược chiều trên đường có biển cấm đi ngược chiều?"
+      },
+      {
+        "id": "Q226",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "19:3b"
+        ],
+        "drifted_extra_clauses": [
+          "19:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với hoạt động karaoke, quầy bar và vui chơi giải trí khác quá giờ được phép chỉ bị phạt từ 5.000.000 đồng đến 10.000.000 đồng (Điểm b Khoản 2)"
+        ],
+        "question": "Hoạt động vũ trường quá giờ được phép bị phạt bao nhiêu?"
+      },
+      {
+        "id": "Q228",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "8:3b"
+        ],
+        "drifted_extra_clauses": [
+          "8:2",
+          "8:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Dễ nhầm với hành vi không thực hiện đúng quy trình tuyển sinh (phạt từ 20.000.000 đồng đến 30.000.000 đồng, Điểm b Khoản 2) và công bố đề án tuyển sinh không đúng, không đầy đủ thông tin (phạt từ 10.000.000 đồng đến 20.000.000 đồng, Điểm a Khoản 1)"
+        ],
+        "question": "Mức phạt nếu thực hiện tuyển sinh không đúng đề án tuyển sinh đã công bố là bao nhiêu tiền?"
+      },
+      {
+        "id": "Q229",
+        "split": "dev",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "17:2g",
+          "33:1",
+          "33:2"
+        ],
+        "drifted_extra_clauses": [
+          "17:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Bản thân người nước ngoài không khai báo tạm trú cũng có thể bị phạt theo Điểm e Khoản 2 hoặc Điểm đ Khoản 3 Điều 17."
+        ],
+        "question": "Không đăng ký tạm trú cho khách nước ngoài phạt bao nhiêu tiền?"
+      },
+      {
+        "id": "Q236",
+        "split": "test",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "55:1"
+        ],
+        "drifted_extra_clauses": [
+          "55:4",
+          "55:2",
+          "55:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Biện pháp buộc thu hồi khoản đã chi tại Khoản 4 chỉ áp dụng cho các hành vi ở Khoản 2 và Khoản 3, không áp dụng cho hành vi ký hợp đồng trước khi có kế hoạch vốn."
+        ],
+        "question": "Ký hợp đồng trước khi có kế hoạch vốn phê duyệt xử lý thế nào?"
+      },
+      {
+        "id": "Q243",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:7"
+        ],
+        "drifted_extra_clauses": [
+          "3:9",
+          "3:11"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Hoạt động khắc phục hậu quả bom mìn vật nổ sau chiến tranh là hoạt động công ích (Khoản 9); các tổ chức này có thể được Chính phủ, Bộ Quốc phòng hoặc cấp có thẩm quyền giao thực hiện nhiệm vụ khắc phục hậu quả (Khoản 11)."
+        ],
+        "question": "Tổ chức khắc phục hậu quả bom mìn vật nổ là tổ chức nào?"
+      },
+      {
+        "id": "Q244",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "11:1",
+          "11:2"
+        ],
+        "drifted_extra_clauses": [
+          "11:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Yêu cầu có văn bản cho phép nhập khẩu của cơ quan có thẩm quyền nước nhập khẩu (Khoản 3) chỉ áp dụng với nguồn phóng xạ Nhóm 1, Nhóm 2 và vật liệu hạt nhân, không nêu đối với vật liệu hạt nhân nguồn."
+        ],
+        "question": "Xuất khẩu vật liệu hạt nhân nguồn phải đảm bảo những yêu cầu nào?"
+      },
+      {
+        "id": "Q246",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "19:1",
+          "19:4",
+          "19:5"
+        ],
+        "drifted_extra_clauses": [
+          "19:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu được phép tái xuất mà không thực hiện được thì thuốc phải tiêu hủy (Điểm c Khoản 2); thời hạn xử lý không quá 12 tháng kể từ khi hoàn thành thu hồi."
+        ],
+        "question": "Thủ tục đề nghị tái xuất thuốc cổ truyền bị thu hồi được quy định như thế nào?"
+      },
+      {
+        "id": "Q247",
+        "split": "test",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "25:1"
+        ],
+        "drifted_extra_clauses": [
+          "25:3",
+          "25:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Tài sản quỹ cũng không được dùng cho giao dịch ký quỹ, bán khống hay cho vay chứng khoán (Khoản 3)",
+          "Quỹ chỉ được vay ngắn hạn để trang trải chi phí cần thiết hoặc thanh toán giao dịch chứng chỉ quỹ, tổng khoản vay không quá 5% giá trị tài sản ròng và thời hạn tối đa 30 ngày (Khoản 2)."
+        ],
+        "question": "Công ty quản lý quỹ có được sử dụng vốn và tài sản của quỹ để cho vay hay không?"
+      },
+      {
+        "id": "Q248",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:3"
+        ],
+        "drifted_extra_clauses": [
+          "3:4",
+          "3:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với biểu hiện khoáng sản (Khoản 4) chỉ đáp ứng yêu cầu tối thiểu về chất lượng, chưa rõ cả quy mô lẫn khả năng khai thác, và thân khoáng sản (Khoản 5) đã có kích thước, chất lượng đáp ứng yêu cầu khai thác."
+        ],
+        "question": "Điểm khoáng sản là gì?"
+      },
+      {
+        "id": "Q250",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:2",
+          "3:5"
+        ],
+        "drifted_extra_clauses": [
+          "3:4"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Đơn vị trực thuộc Tổng công ty Truyền tải điện Quốc gia được định nghĩa riêng tại Khoản 4."
+        ],
+        "question": "Đơn vị trực thuộc các Tổng công ty điện lực bao gồm những đơn vị nào?"
+      },
+      {
+        "id": "Q258",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "5:5d",
+          "5:11b"
+        ],
+        "drifted_extra_clauses": [
+          "5:7"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu vượt xe không đúng quy định gây tai nạn giao thông thì chuyển sang Điểm a Khoản 7, phạt từ 10.000.000 đồng đến 12.000.000 đồng và tước Giấy phép lái xe từ 02 tháng đến 04 tháng (Điểm c Khoản 11)."
+        ],
+        "question": "Mức phạt khi điều khiển xe ô tô vượt xe tại đoạn đường có biển báo hiệu có nội dung cấm vượt"
+      },
+      {
+        "id": "Q260",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "37:5h",
+          "37:9c"
+        ],
+        "drifted_extra_clauses": [
+          "37:7"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu sử dụng máy tính có đáp án câu hỏi sát hạch lý thuyết hoặc kết nối đường truyền ra ngoài phòng thi trái quy định thì bị phạt nặng hơn theo Điểm b Khoản 7, từ 16.000.000 đồng đến 20.000.000 đồng."
+        ],
+        "question": "Trung tâm sát hạch lái xe có trên 50% số máy tính sát hạch lý thuyết không bảo đảm điều kiện bị phạt bao nhiêu tiền?"
+      },
+      {
+        "id": "Q261",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "15:2i"
+        ],
+        "drifted_extra_clauses": [
+          "15:8",
+          "15:9"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khoản 8 và Khoản 9 Điều 15 không quy định hình thức phạt bổ sung hay biện pháp khắc phục hậu quả cho hành vi này"
+        ],
+        "question": "Xử phạt công chứng viên nhận hướng dẫn tập sự khi không đủ điều kiện theo quy định được quy định như thế nào?"
+      },
+      {
+        "id": "Q271",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "55:1"
+        ],
+        "drifted_extra_clauses": [
+          "55:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cản trở con ly hôn cũng bị phạt cùng mức theo Khoản 2."
+        ],
+        "question": "Cha mẹ ép buộc con gái ly hôn bị phạt hành chính bao nhiêu tiền?"
+      },
+      {
+        "id": "Q272",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "6:8đ",
+          "6:10d"
+        ],
+        "drifted_extra_clauses": [
+          "6:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu chỉ có liên quan trực tiếp đến vụ tai nạn mà không tham gia cấp cứu thì phạt từ 400.000 đồng đến 600.000 đồng và tước Giấy phép lái xe từ 01 tháng đến 03 tháng (Điểm e Khoản 3, Điểm b Khoản 10)."
+        ],
+        "question": "Mức phạt khi chạy xe máy gây tai nạn giao thông không tham gia cấp cứu người bị nạn là bao nhiêu?"
+      },
+      {
+        "id": "Q274",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "15:2"
+        ],
+        "drifted_extra_clauses": [
+          "15:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Thí sinh còn phải tốt nghiệp trung học theo Khoản 1."
+        ],
+        "question": "Sinh năm 2000 có còn được tham gia dự tuyển trường quân đội không?"
+      },
+      {
+        "id": "Q277",
+        "split": "dev",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:4"
+        ],
+        "drifted_extra_clauses": [
+          "3:1",
+          "3:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Báo cáo được gửi Bộ Tài chính (Tổng cục Dự trữ Nhà nước) bằng văn bản giấy có chữ ký, đóng dấu và qua hệ thống báo cáo điện tử (Khoản 1, Khoản 5)."
+        ],
+        "question": "Thời hạn gửi báo cáo thống kê ngành dự trữ quốc gia được quy định như thế nào?"
+      },
+      {
+        "id": "Q278",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "11:1",
+          "11:2"
+        ],
+        "drifted_extra_clauses": [
+          "11:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khoản 3%–4% dùng cho quản lý, chỉ đạo, kiểm tra, giám sát của tổ chức dịch vụ công nghiệp hỗ trợ."
+        ],
+        "question": "Chi quản lý chương trình đề án công nghiệp hỗ trợ được quy định như thế nào?"
+      },
+      {
+        "id": "Q281",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:11"
+        ],
+        "drifted_extra_clauses": [
+          "3:12"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với các công trình phụ trợ khác của khu ga tại Khoản 12, như quảng trường ga, đường bộ vào ga, tường rào ga, hệ thống cấp thoát nước, phòng chống cháy nổ."
+        ],
+        "question": "Công trình kiến trúc tại khu ga là gì?"
+      },
+      {
+        "id": "Q286",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "6:3"
+        ],
+        "drifted_extra_clauses": [
+          "6:4",
+          "6:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nội dung này riêng cho đá magma; đá biến chất (Khoản 4) và các thể địa chất dạng mạch (Khoản 5) có yêu cầu thu thập khác, như dự kiến kiểu, tướng biến chất hoặc hình dạng, thế nằm của mạch."
+        ],
+        "question": "Nội dung thu thập tài liệu nguyên thủy đối với đá magma được quy định như thế nào?"
+      },
+      {
+        "id": "Q300",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "21:2a",
+          "21:4b"
+        ],
+        "drifted_extra_clauses": [
+          "21:9"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khoản 9 không quy định hình thức phạt bổ sung đối với hành vi này."
+        ],
+        "question": "Mức xử phạt mới nhất đối với hành vi không mang theo hoặc sử dụng bảo hiểm xe hết hiệu lực"
+      },
+      {
+        "id": "Q301",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "10:2"
+        ],
+        "drifted_extra_clauses": [
+          "10:1",
+          "10:3",
+          "10:4"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với chào bán lần đầu ra công chúng (Khoản 1), chào bán của cổ đông công ty đại chúng (Khoản 3) và chào bán trái phiếu, chứng khoán khác (Khoản 4)."
+        ],
+        "question": "Hình thức chào bán thêm chứng khoán ra công chúng được quy định như thế nào?"
+      },
+      {
+        "id": "Q307",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:4"
+        ],
+        "drifted_extra_clauses": [
+          "3:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Hồ Chí Minh, Bộ chỉ huy quân sự cấp tỉnh quản lý (Điểm b Khoản 1)."
+        ],
+        "question": "Các đơn vị Dân quân tự vệ nào thuộc thẩm quyền quản lý của Quân chủng hải quân?"
+      },
+      {
+        "id": "Q318",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:5"
+        ],
+        "drifted_extra_clauses": [
+          "3:6",
+          "3:7"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với dẫn xuất (Khoản 6) là vật chất lấy ra như máu, nhựa, tinh dầu hoặc phần đã chế biến thành sản phẩm như thuốc, túi xách",
+          "Theo Khoản 7, bộ phận là một dạng mẫu vật các loài hoang dã nguy cấp."
+        ],
+        "question": "Theo quy định pháp luật, bộ phận của động vật, thực vật hoang dã nguy cấp là gì?"
+      },
+      {
+        "id": "Q320",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "2:1"
+        ],
+        "drifted_extra_clauses": [
+          "2:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Dịch vụ phải được cung cấp tại cơ sở đủ điều kiện kinh doanh karaoke theo Nghị định này; khác với dịch vụ vũ trường (Khoản 2) là cung cấp sàn nhảy, sân khấu phục vụ khiêu vũ."
+        ],
+        "question": "Dịch vụ karaoke là gì?"
+      },
+      {
+        "id": "Q321",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "5:3h",
+          "5:11b",
+          "5:11c"
+        ],
+        "drifted_extra_clauses": [
+          "5:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với hành vi không gắn biển báo hiệu phía trước xe kéo, phía sau xe được kéo, chỉ bị phạt từ 200.000 đồng đến 400.000 đồng (Điểm e Khoản 1)."
+        ],
+        "question": "Mức phạt khi điều khiển xe ô tô kéo theo xe khác là bao nhiêu?"
+      },
+      {
+        "id": "Q322",
+        "split": "test",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "133:1"
+        ],
+        "drifted_extra_clauses": [
+          "133:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Trường giáo dưỡng (Khoản 2) chỉ thi hành biện pháp giáo dục tại trường giáo dưỡng, không phải nơi chữa bệnh."
+        ],
+        "question": "Người chấp hành biện pháp bắt buộc chữa bệnh sẽ chữa bệnh ở đâu?"
+      },
+      {
+        "id": "Q323",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "8:4a"
+        ],
+        "drifted_extra_clauses": [
+          "8:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với hành vi thực hiện không đúng quy định về phát bưu gửi theo Điểm c Khoản 3, có mức phạt thấp hơn là từ 2.000.000 đồng đến 3.000.000 đồng"
+        ],
+        "question": "Không thực hiện các quy định về phát bưu gửi bị phạt bao nhiêu?"
+      },
+      {
+        "id": "Q329",
+        "split": "dev",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "5:1"
+        ],
+        "drifted_extra_clauses": [
+          "5:3",
+          "5:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Hình thức tước giấy phép hoặc tạm đình chỉ hoạt động (Khoản 3) chỉ áp dụng cho các hành vi tại Khoản 2 như bắt nhịn ăn, trục lợi, xâm hại đối tượng, có mức phạt cao hơn từ 5.000.000 đồng đến 10.000.000 đồng."
+        ],
+        "question": "Không chăm sóc, nuôi dưỡng đối tượng bảo trợ xã hội có bị xử phạt không?"
+      },
+      {
+        "id": "Q330",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "13:1"
+        ],
+        "drifted_extra_clauses": [
+          "13:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Chỉ công ty hợp danh và doanh nghiệp tư nhân được hành nghề này, với điều kiện về Quản tài viên tại Khoản 2 (công ty hợp danh có tối thiểu hai thành viên hợp danh là Quản tài viên; chủ doanh nghiệp tư nhân là Quản tài viên, đồng thời là Giám đốc)."
+        ],
+        "question": "Công ty cổ phần sẽ được thanh lý tài sản trong quá trình giải quyết phá sản?"
+      },
+      {
+        "id": "Q334",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "22:1a",
+          "22:1b"
+        ],
+        "drifted_extra_clauses": [
+          "22:2",
+          "22:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Các hành vi nặng hơn như tiết lộ danh tính người tố cáo, cố ý không thụ lý tố cáo bị cảnh cáo (Khoản 2); không áp dụng biện pháp bảo vệ làm người tố cáo bị thương tật từ 61% trở lên hoặc chết thì bị cách chức (Khoản 3)."
+        ],
+        "question": "Người có thẩm quyền giải quyết tố cáo bị xử lý kỷ luật khiển trách khi có những hành vi vi phạm nào?"
+      },
+      {
+        "id": "Q335",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "15:1",
+          "15:2"
+        ],
+        "drifted_extra_clauses": [
+          "15:8"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Theo Khoản 8, cơ sở khám bệnh, chữa bệnh và cơ quan bảo hiểm xã hội không được đặt thêm thủ tục ngoài Điều 15."
+        ],
+        "question": "Thẻ BHYT không dán ảnh thì có thể sử dụng khám bệnh, chữa bệnh được không?"
+      },
+      {
+        "id": "Q338",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "5:2g",
+          "5:11c"
+        ],
+        "drifted_extra_clauses": [
+          "5:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với hành vi điều khiển xe đi qua dải phân cách cố định (Điểm đ Khoản 5), bị phạt từ 3.000.000 đồng đến 5.000.000 đồng."
+        ],
+        "question": "Mức phạt khi đỗ xe ô tô trên dải phân cách cố định ở giữa hai phần đường xe chạy được quy định như thế nào?"
+      },
+      {
+        "id": "Q340",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "6:4b",
+          "6:7b"
+        ],
+        "drifted_extra_clauses": [
+          "6:10"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Hành vi này không thuộc trường hợp bị tước Giấy phép lái xe tại Khoản 10"
+        ],
+        "question": "Mức phạt đối với hành vi dừng, đỗ xe máy trong hầm đường bộ không đúng quy định"
+      },
+      {
+        "id": "Q342",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:1"
+        ],
+        "drifted_extra_clauses": [
+          "3:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khác với nuôi bán thâm canh (Khoản 2), chỉ kiểm soát được một phần quá trình tăng trưởng và loài nuôi phụ thuộc vào cả thức ăn tự nhiên lẫn thức ăn thủy sản."
+        ],
+        "question": "Nuôi trồng thủy sản thâm canh là gì?"
+      },
+      {
+        "id": "Q351",
+        "split": "dev",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "12:3e",
+          "12:10d"
+        ],
+        "drifted_extra_clauses": [
+          "12:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu sửa chữa phương tiện trên lòng đường đô thị, hè phố thì bị xử phạt nặng hơn theo Điểm b Khoản 5 (từ 2.000.000 đồng đến 3.000.000 đồng đối với cá nhân)."
+        ],
+        "question": "Mức phạt khi sử dụng trái phép đất của đường bộ ở đoạn đường ngoài đô thị làm nơi sửa chữa phương tiện, máy móc, thiết bị"
+      },
+      {
+        "id": "Q356",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "61:1"
+        ],
+        "drifted_extra_clauses": [
+          "61:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Công chức Hải quan không có quyền tịch thu tang vật, phương tiện hay áp dụng biện pháp khắc phục hậu quả; các quyền này thuộc Chi cục trưởng, Cục trưởng, Tổng cục trưởng theo Khoản 3, 4, 5."
+        ],
+        "question": "Thẩm quyền của Công chức Hải quan đang thi hành công vụ xử phạt vi phạm hành chính trong lĩnh vực hóa chất"
+      },
+      {
+        "id": "Q361",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "37:1c"
+        ],
+        "drifted_extra_clauses": [
+          "37:9"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khoản 9 Điều 37 không quy định hình thức phạt bổ sung đối với vi phạm của giáo viên tại Khoản 1."
+        ],
+        "question": "Giáo viên dạy thực hành chạy sai tuyến đường trong Giấy phép xe tập lái bị phạt bao nhiêu tiền?"
+      },
+      {
+        "id": "Q370",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:6",
+          "3:7"
+        ],
+        "drifted_extra_clauses": [
+          "3:9"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với trái phiếu kèm chứng quyền (Khoản 9), trong đó người sở hữu chứng quyền được quyền mua cổ phiếu phổ thông chứ không chuyển đổi chính trái phiếu."
+        ],
+        "question": "Như thế nào là trái phiếu chuyển đổi?"
+      },
+      {
+        "id": "Q371",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "10:1a"
+        ],
+        "drifted_extra_clauses": [
+          "10:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu vi phạm ở mức không thực hiện đúng hệ thống tài khoản kế toán do Bộ Tài chính ban hành hoặc chấp thuận thì bị phạt nặng hơn, từ 10.000.000 đồng đến 20.000.000 đồng theo Khoản 2."
+        ],
+        "question": "Mức phạt khi hạch toán sai nội dung?"
+      },
+      {
+        "id": "Q373",
+        "split": "dev",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "25:3"
+        ],
+        "drifted_extra_clauses": [
+          "25:4",
+          "25:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Biện pháp buộc nộp lại số tiền tương ứng giá trị tài sản tại Khoản 4 chỉ áp dụng cho hành vi ở Khoản 2 (để hư hỏng, thất thoát; kê khai sai), không áp dụng cho hành vi tự ý xử lý tại Khoản 3."
+        ],
+        "question": "Mức phạt đối với hành vi tự ý xử lý tài sản kết cấu hạ tầng công được quy định như thế nào?"
+      },
+      {
+        "id": "Q383",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "6:3"
+        ],
+        "drifted_extra_clauses": [
+          "6:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khác với cấp lại sau khi bị thu hồi (Khoản 2): chỉ được đề nghị sau 02 năm, thời hạn xem xét 10 ngày."
+        ],
+        "question": "Trình tự, thủ tục, cách thức cấp lại chứng chỉ hành nghề biên tập khi bị mất hoặc bị hư hỏng"
+      },
+      {
+        "id": "Q386",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "22:1a"
+        ],
+        "drifted_extra_clauses": [
+          "22:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Không có bằng, chứng chỉ điều khiển thì bị phạt nặng hơn theo Khoản 2."
+        ],
+        "question": "Người điều khiển xe máy chuyên dùng không phù hợp với ngành nghề bị phạt bao nhiêu tiền?"
+      },
+      {
+        "id": "Q389",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "10:4c",
+          "10:5a",
+          "10:1"
+        ],
+        "drifted_extra_clauses": [
+          "10:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với hành vi tẩy xóa, sửa chữa chính thẻ tư vấn viên pháp luật, bị phạt nặng hơn từ 3.000.000 đồng đến 7.000.000 đồng (Điểm a Khoản 2)."
+        ],
+        "question": "Tẩy xóa, sửa chưa làm sai lệch nội dung trong hồ sơ đề nghị cấp thẻ tư vấn viên pháp luật thì bị xử phạt bao nhiêu?"
+      },
+      {
+        "id": "Q390",
+        "split": "test",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "12:2"
+        ],
+        "drifted_extra_clauses": [
+          "12:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Trách nhiệm khắc phục thuộc về tổ chức cung cấp dịch vụ, khác với trường hợp sự cố tại hệ thống cấp mã của cơ quan thuế, khi đó Tổng cục Thuế chuyển sang hệ thống dự phòng và thông báo trên Cổng thông tin điện tử (Khoản 1)."
+        ],
+        "question": "Cách xử lý khi lỗi hệ thống hạ tầng kỹ thuật của tổ chức cung cấp dịch vụ hóa đơn điện tử được quy định như thế nào?"
+      },
+      {
+        "id": "Q394",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "14:2"
+        ],
+        "drifted_extra_clauses": [
+          "14:6"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Các bộ, cơ quan ngang bộ có trách nhiệm phối hợp với Bộ Kế hoạch và Đầu tư để thúc đẩy khởi nghiệp, đổi mới sáng tạo tại Trung tâm (Khoản 6)."
+        ],
+        "question": "Bộ Kế hoạch và Đầu tư có trách nhiệm gì đối với các trung tâm đổi mới sáng tạo?"
+      },
+      {
+        "id": "Q396",
+        "split": "test",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "78:4"
+        ],
+        "drifted_extra_clauses": [
+          "78:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Văn phòng đại diện không được kinh doanh chứng khoán (Khoản 3)."
+        ],
+        "question": "Ai có thẩm quyền cấp GCN đăng ký hoạt động của văn phòng đại diện công ty chứng khoán nước ngoài tại Việt Nam?"
+      },
+      {
+        "id": "Q399",
+        "split": "test",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:1"
+        ],
+        "drifted_extra_clauses": [
+          "3:2",
+          "3:4"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Hệ thống do Trung tâm Đấu thầu qua mạng quốc gia thuộc Cục Quản lý đấu thầu, Bộ Kế hoạch và Đầu tư vận hành; Trung tâm cũng cấp chứng thư số dùng trên Hệ thống và bố trí Tổng đài hỗ trợ người dùng (Khoản 2, Khoản 4)."
+        ],
+        "question": "Hệ thống đấu thầu quốc gia có địa chỉ như thế nào?"
+      },
+      {
+        "id": "Q400",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:8"
+        ],
+        "drifted_extra_clauses": [
+          "3:9",
+          "3:10",
+          "3:7"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với tổ chức, cá nhân chủ trì nhiệm vụ là bên trực tiếp thực hiện và ký hợp đồng khoa học và công nghệ (Khoản 9, Khoản 10), và với đại diện chủ sở hữu nhà nước đối với tài sản là kết quả nhiệm vụ (Khoản 7)."
+        ],
+        "question": "Cơ quan quản lý nhiệm vụ khoa học và công nghệ được quy định như thế nào?"
+      },
+      {
+        "id": "Q402",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "2:9"
+        ],
+        "drifted_extra_clauses": [
+          "2:11",
+          "2:8"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nhiệm vụ này tách biệt với nhiệm vụ quản lý tài chính, tài sản được giao của chính Văn phòng thuộc công tác quản trị nội bộ (Điểm g Khoản 11) và việc duy trì mạng tin học của Ủy ban nhân dân cấp tỉnh thuộc chế độ thông tin (Điểm d Khoản 8)."
+        ],
+        "question": "Văn phòng Ủy ban nhân dân cấp tỉnh có nhiệm vụ gì trong việc bảo đảm các điều kiện vật chất, kỹ thuật?"
+      },
+      {
+        "id": "Q404",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "23:3a"
+        ],
+        "drifted_extra_clauses": [
+          "23:8",
+          "23:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Hành vi này không thuộc diện bị tước Giấy phép lái xe theo Khoản 8",
+          "Cần phân biệt với hành vi để người lên, xuống xe khi xe đang chạy (Điểm a Khoản 5), bị phạt từ 1.000.000 đồng đến 2.000.000 đồng và tước Giấy phép lái xe từ 01 tháng đến 03 tháng."
+        ],
+        "question": "Tài xế xe khách không đóng cửa lên xuống khi xe đang chạy bị phạt bao nhiêu tiền?"
+      },
+      {
+        "id": "Q405",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "113:1a",
+          "113:1b",
+          "113:1c"
+        ],
+        "drifted_extra_clauses": [
+          "113:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Lệnh bắt và quyết định phê chuẩn phải ghi rõ họ tên, địa chỉ người bị bắt và lý do bắt (Khoản 2)."
+        ],
+        "question": "Lệnh bắt tạm giam bị can thì có cần phê chuẩn của Viện kiểm sát hay không?"
+      },
+      {
+        "id": "Q406",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:1"
+        ],
+        "drifted_extra_clauses": [
+          "3:2",
+          "3:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với cổ phiếu đang lưu hành, là số cổ phiếu đã phát hành trừ đi cổ phiếu quỹ do công ty mua lại (Khoản 2, Khoản 3)."
+        ],
+        "question": "Như thế nào được gọi là cổ phiếu đã phát hành?"
+      },
+      {
+        "id": "Q408",
+        "split": "dev",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "12:6đ",
+          "12:10đ"
+        ],
+        "drifted_extra_clauses": [
+          "12:9"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu chiếm dụng đất của đường bộ để xây dựng nhà ở thì xử lý theo Điểm a Khoản 9, mức phạt cao hơn (15.000.000 đồng đến 20.000.000 đồng đối với cá nhân)."
+        ],
+        "question": "Mức phạt khi dựng rạp, lều quán, công trình khác trái phép trong khu vực đô thị tại hầm đường bộ bị phạt bao nhiêu?"
+      },
+      {
+        "id": "Q413",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "20:4"
+        ],
+        "drifted_extra_clauses": [
+          "20:2",
+          "20:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Bộ Công Thương chỉ giữ vai trò phối hợp, không chủ trì; việc bố trí vốn, kinh phí cho công nghiệp an ninh thuộc Bộ Kế hoạch và Đầu tư, Bộ Tài chính (Khoản 2, Khoản 3)."
+        ],
+        "question": "Trách nhiệm quản lý và phát triển công nghiệp an ninh của Bộ Công thương được quy định như thế nào?"
+      },
+      {
+        "id": "Q417",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "6:3a"
+        ],
+        "drifted_extra_clauses": [
+          "6:1",
+          "6:7",
+          "6:10"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với chuyển làn không có tín hiệu báo trước (Điểm i Khoản 1, từ 100.000 đồng đến 200.000 đồng); nếu chuyển hướng không đúng quy định gây tai nạn giao thông thì bị phạt từ 4.000.000 đồng đến 5.000.000 đồng và tước Giấy phép lái xe từ 02 tháng đến 04 tháng (Điểm b Khoản 7, Điểm c Khoản 10)."
+        ],
+        "question": "Mức phạt đối với hành vi chạy xe máy chuyển hướng không bật xi nhan"
+      },
+      {
+        "id": "Q421",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:6"
+        ],
+        "drifted_extra_clauses": [
+          "3:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Chứng chỉ gắn với ba hoạt động được định nghĩa tại Khoản 2, 3, 5: điều tra là thu thập, đánh giá thông tin; khảo sát là can thiệp bằng thiết bị để kiểm tra ô nhiễm; rà phá là dò tìm, thu gom, tiêu hủy hoặc vô hiệu hóa bom mìn vật nổ."
+        ],
+        "question": "Chứng chỉ năng lực hoạt động điều tra, khảo sát, rà phá bom mìn vật nổ là gì?"
+      },
+      {
+        "id": "Q423",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "32:1b"
+        ],
+        "drifted_extra_clauses": [
+          "32:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu hành khách đe dọa, xâm phạm sức khỏe người khác trên xe, lái xe, nhân viên phục vụ thì bị phạt nặng hơn, từ 2.000.000 đồng đến 3.000.000 đồng (Khoản 3)."
+        ],
+        "question": "Mức phạt tiền hành khách gây mất trật tự trên xe là bao nhiêu?"
+      },
+      {
+        "id": "Q428",
+        "split": "test",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "7:1"
+        ],
+        "drifted_extra_clauses": [
+          "7:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Chức trách được cụ thể hóa bằng các nhiệm vụ tại Khoản 2: thực hiện kế hoạch kiểm tra đã phê duyệt, xác minh, thu thập chứng cứ, xử lý hoặc kiến nghị xử lý vi phạm và quản lý hồ sơ, số liệu."
+        ],
+        "question": "Kiểm soát viên trung cấp chất lượng sản phẩm, hàng hóa có chức trách gì?"
+      },
+      {
+        "id": "Q432",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "6:7a",
+          "6:1"
+        ],
+        "drifted_extra_clauses": [
+          "6:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Người vi phạm còn bị buộc tiêu hủy thực phẩm, hóa chất vi phạm; hình thức đình chỉ hoạt động chỉ áp dụng cho vi phạm tại Khoản 3 trở lên, không áp dụng cho hành vi này."
+        ],
+        "question": "Mức phạt khi sử dụng hóa chất không có thời hạn sử dụng trong sản xuất, chế biến thực phẩm là bao nhiêu?"
+      },
+      {
+        "id": "Q439",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "38:1",
+          "1:None"
+        ],
+        "drifted_extra_clauses": [
+          "?:2"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với hành vi thuyền viên không có tên trong Sổ danh bạ thuyền viên, bị phạt nặng hơn từ 1.000.000 đồng đến 2.000.000 đồng (Khoản 2)."
+        ],
+        "question": "Làm việc trên tàu cá quên mang CMND có bị phạt không?"
+      },
+      {
+        "id": "Q440",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:2a",
+          "3:2b"
+        ],
+        "drifted_extra_clauses": [
+          "3:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nhiệm vụ thực hiện theo Luật Quốc phòng và Nghị định số 168/2018/NĐ-CP, dưới sự chỉ đạo, hướng dẫn của Bộ Quốc phòng (Khoản 3)."
+        ],
+        "question": "Nhiệm vụ của chỉ huy trưởng chỉ huy quân sự bộ, ngành trung ương trong công tác quốc phòng được quy định như thế nào?"
+      },
+      {
+        "id": "Q445",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "12:7b"
+        ],
+        "drifted_extra_clauses": [
+          "12:6"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Đây là khung cao nhất của Điều 12; rừng phòng hộ từ 5.000 m2 đến dưới 7.500 m2 chỉ bị phạt từ 60.000.000 đồng đến 80.000.000 đồng (Điểm b Khoản 6)."
+        ],
+        "question": "Mức phạt đối với hành vi chuyển mục đích sử dụng rừng phòng hộ có diện tích 7.500 m2 trở lên không đúng quy định được quy định như thế nào?"
+      },
+      {
+        "id": "Q449",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:13"
+        ],
+        "drifted_extra_clauses": [
+          "3:11"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với chuyến bay thường lệ và không thường lệ (Khoản 11, 12) đều là chuyến bay vận chuyển thương mại; chuyến bay là việc khai thác tàu bay từ khi cất cánh tại một điểm đến hạ cánh tại điểm tiếp ngay sau đó."
+        ],
+        "question": "Chuyến bay chuyển cảng hàng không được quy định như thế nào?"
+      },
+      {
+        "id": "Q451",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:7"
+        ],
+        "drifted_extra_clauses": [
+          "3:6"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với phương tiện bị chiếm đoạt trái phép (Khoản 6), khi người vi phạm trộm cắp, cướp, cưỡng đoạt, lạm dụng tín nhiệm hoặc dùng hành vi trái pháp luật khác để tước quyền chiếm hữu của chủ sở hữu."
+        ],
+        "question": "Phương tiện bị người vi phạm sử dụng trái phép trong lĩnh vực lâm nghiệp là gì?"
+      },
+      {
+        "id": "Q453",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:3"
+        ],
+        "drifted_extra_clauses": [
+          "3:2",
+          "3:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Chỉ số khác với tiêu chí (Khoản 2), vốn là các nội dung, yêu cầu đánh giá từng công đoạn của dịch vụ",
+          "Chất lượng dịch vụ được xác định qua mức độ hài lòng của cơ quan quản lý nhà nước (Khoản 1)."
+        ],
+        "question": "Chỉ số đánh giá chất lượng dịch vụ sự nghiệp công về lập báo cáo hiện trạng môi trường quốc gia là gì?"
+      },
+      {
+        "id": "Q459",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "6:7b",
+          "6:10c"
+        ],
+        "drifted_extra_clauses": [
+          "6:3"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu chưa gây tai nạn, hành vi đỗ xe sai quy định chỉ bị phạt ở mức thấp hơn, ví dụ đỗ xe trên cầu bị phạt từ 400.000 đồng đến 600.000 đồng (Điểm d Khoản 3)."
+        ],
+        "question": "Mức phạt khi đỗ xe máy không đúng quy định gây tai nạn giao thông ?"
+      },
+      {
+        "id": "Q463",
+        "split": "test",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:16"
+        ],
+        "drifted_extra_clauses": [
+          "3:15"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Ngưỡng 02 cm/năm và 10 m3/ha/năm cũng là mốc để xác định loài cây sinh trưởng nhanh khi đạt từ mức đó trở lên (Khoản 15)."
+        ],
+        "question": "Thế nào là loài cây sinh trưởng chậm?"
+      },
+      {
+        "id": "Q466",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "6:4b"
+        ],
+        "drifted_extra_clauses": [
+          "6:5",
+          "6:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Biện pháp buộc nộp lại số lợi bất hợp pháp tại Khoản 5 chỉ áp dụng cho Khoản 1 và Điểm a Khoản 4, không áp dụng cho hành vi này."
+        ],
+        "question": "Nhận nhượng quyền thương mại về bưu chính từ nước ngoài vào Việt Nam mà không có văn bản xác nhận bị phạt bao nhiêu tiền?"
+      },
+      {
+        "id": "Q471",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "25:2"
+        ],
+        "drifted_extra_clauses": [
+          "25:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Công ty cũng không được dùng tài sản quỹ để cho vay, bảo lãnh, giao dịch ký quỹ hay bán khống (Khoản 1, 3)."
+        ],
+        "question": "Công ty quản lý quỹ có được phép vay để đầu tư không?"
+      },
+      {
+        "id": "Q473",
+        "split": "dev",
+        "difficulty": "easy",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "74:4"
+        ],
+        "drifted_extra_clauses": [
+          "74:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với hành vi triển khai hoạt động khu công nghệ thông tin tập trung không đúng mục tiêu, chức năng hoặc không đáp ứng tiêu chí, bị phạt nặng hơn từ 170.000.000 đồng đến 200.000.000 đồng (Khoản 5)."
+        ],
+        "question": "Mức phạt hành vi không hoàn thành đúng thời hạn quy định việc xây dựng hạ tầng cơ sở khu công nghệ thông tin tập trung được quy định như thế nào?"
+      },
+      {
+        "id": "Q475",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "5:3o",
+          "5:7a",
+          "5:11c"
+        ],
+        "drifted_extra_clauses": [
+          "5:5"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với hành vi đi ngược chiều trên đường có biển này (Điểm c Khoản 5), bị phạt từ 3.000.000 đồng đến 5.000.000 đồng."
+        ],
+        "question": "Mức phạt khi lùi xe ô tô tại đường có biển “Cấm đi ngược chiều” là bao nhiêu?"
+      },
+      {
+        "id": "Q480",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "6:2đ"
+        ],
+        "drifted_extra_clauses": [
+          "6:10"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Khoản 10 không quy định tước Giấy phép lái xe đối với hành vi tại Điểm đ Khoản 2."
+        ],
+        "question": "Mức phạt hành vi để xe máy ở lòng đường đô thị, hè phố trái quy định"
+      },
+      {
+        "id": "Q485",
+        "split": "test",
+        "difficulty": "hard",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "10:4",
+          "10:5"
+        ],
+        "drifted_extra_clauses": [
+          "10:1"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Nếu vận chuyển chung với hàng hóa khác (không phải hóa chất độc hại) có nguy cơ gây ô nhiễm thì chỉ bị phạt từ 3.000.000 đồng đến 5.000.000 đồng theo Điểm b Khoản 1."
+        ],
+        "question": "Mức phạt khi vận chuyển thực phẩm chung với hóa chất độc hại có nguy cơ gây ô nhiễm được quy định như thế nào?"
+      },
+      {
+        "id": "Q490",
+        "split": "dev",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "3:9"
+        ],
+        "drifted_extra_clauses": [
+          "3:10",
+          "3:8"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Cần phân biệt với cá nhân chủ trì nhiệm vụ (Khoản 10) và cơ quan quản lý nhiệm vụ, là đơn vị được người phê duyệt giao quản lý nhiệm vụ (Khoản 8)."
+        ],
+        "question": "Tổ chức nào chủ trì nhiệm vụ khoa học và công nghệ?"
+      },
+      {
+        "id": "Q498",
+        "split": "test",
+        "difficulty": "medium",
+        "drift_classification": "out_of_scope_excluded",
+        "sec2_clauses": [
+          "2:5"
+        ],
+        "drifted_extra_clauses": [
+          "2:4"
+        ],
+        "drifted_extra_points": [],
+        "drifted_sentences": [
+          "Phân khu công nghiệp nằm bên trong một khu công nghiệp, khác với việc mở rộng khu công nghiệp là phát triển thêm diện tích ở khu vực lân cận, liền kề (Khoản 4)."
+        ],
+        "question": "Phân khu công nghiệp là gì?"
+      }
+    ],
+    "claim_category_breakdown": {
+      "required_grounded": 1196,
+      "optional_grounded": 13,
+      "required_abstention": 69,
+      "optional_ungrounded": 15
+    },
+    "required_abstention_count": 69,
+    "optional_ungrounded_count": 15,
+    "true_missing_evidence_count": 0,
+    "claims_without_evidence_count": 84,
+    "claims_without_evidence": [
+      {
+        "id": "Q004",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q010",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q014",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q018",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q019",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q019",
+        "split": "test",
+        "claim_id": "C6",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q038",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q038",
+        "split": "test",
+        "claim_id": "C5",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q043",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q048",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q048",
+        "split": "test",
+        "claim_id": "C5",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q049",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q051",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q052",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q052",
+        "split": "test",
+        "claim_id": "C4",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q059",
+        "split": "test",
+        "claim_id": "C5",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q063",
+        "split": "test",
+        "claim_id": "C1",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q063",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q069",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q069",
+        "split": "test",
+        "claim_id": "C5",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q078",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q078",
+        "split": "test",
+        "claim_id": "C5",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q079",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q082",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q084",
+        "split": "test",
+        "claim_id": "C4",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q086",
+        "split": "test",
+        "claim_id": "C4",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q102",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q103",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q103",
+        "split": "test",
+        "claim_id": "C4",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q106",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q146",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q146",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q153",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q160",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q178",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q186",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q186",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q187",
+        "split": "test",
+        "claim_id": "C1",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q187",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q191",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q195",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q209",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q212",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q214",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q226",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q228",
+        "split": "dev",
+        "claim_id": "C2",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q239",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q239",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q249",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q254",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q257",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q257",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q267",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q274",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q277",
+        "split": "dev",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q290",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q300",
+        "split": "dev",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q309",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q312",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q319",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q323",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q332",
+        "split": "test",
+        "claim_id": "C1",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q332",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q347",
+        "split": "dev",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q350",
+        "split": "dev",
+        "claim_id": "C3",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q364",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q380",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q380",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q401",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q412",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q414",
+        "split": "dev",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q422",
+        "split": "dev",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q431",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q443",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q449",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q455",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q455",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "optional_ungrounded",
+        "reason": "out_of_article_background_note"
+      },
+      {
+        "id": "Q456",
+        "split": "test",
+        "claim_id": "C1",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q456",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q460",
+        "split": "test",
+        "claim_id": "C3",
+        "claim_category": "optional_ungrounded",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q461",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q473",
+        "split": "dev",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q478",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      },
+      {
+        "id": "Q497",
+        "split": "test",
+        "claim_id": "C2",
+        "claim_category": "required_abstention",
+        "reason": "abstention_or_missing_basis_claim"
+      }
+    ],
+    "sec1_missing_numbers_count": 0,
+    "sec1_missing_numbers": [],
+    "low_overlap_core_count": 0,
+    "low_overlap_cores": [],
+    "unmatched_sub_citations_count": 0,
+    "unmatched_sub_citations": []
+  }
+}
