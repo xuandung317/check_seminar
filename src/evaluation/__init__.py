@@ -1,14 +1,4 @@
-"""Evaluation schemas, citation parsing, kb_v3 context probing, annotation, and E1-E2 metrics."""
-from src.evaluation.annotator import (
-    annotate_qa_item,
-    audit_coverage,
-    build_kb_lookup_from_qa,
-    build_review_queue,
-    filter_sec3_by_sec2,
-    load_raw_golden_qa,
-    parse_golden_qa_context,
-    stratified_split,
-)
+"""Evaluation schemas, citation parsing, kb_v3 context probing, blind judge, and E1 metrics."""
 from src.evaluation.citations import compute_citation_f1, extract_legal_citations
 from src.evaluation.context_probe import (
     apply_tokenizer_truncation,
@@ -17,6 +7,13 @@ from src.evaluation.context_probe import (
     extract_context_section,
     parse_prompt_article_blocks,
     probe_legal_prompt_builder,
+)
+from src.evaluation.e1_io import (
+    E1_POLICIES,
+    build_offline_bm25_pool,
+    load_frozen_pools,
+    load_qa_items,
+    parse_golden_qa_context,
 )
 from src.evaluation.judge import (
     BaseJudgeBackend,
@@ -28,16 +25,8 @@ from src.evaluation.judge import (
     create_judge_backend,
     parse_judge_response,
 )
-from src.evaluation.metrics import (
-    bootstrap_ci,
-    compare_policies,
-    evaluate_rq3_non_inferiority,
-    holm_adjust,
-    mcnemar_exact_test,
-    paired_bootstrap_ci,
-    score_request,
-    summarize_policy,
-)
+from src.evaluation.metrics import score_request, summarize_policy
+from src.evaluation.policy_eval import evaluate_policy_suite, print_summary_table
 from src.evaluation.schemas import (
     AnnotatedGoldenQAItem,
     ChunkMatchDetail,
@@ -55,6 +44,15 @@ from src.evaluation.schemas import (
     RelevantArticleRef,
     RQ3NonInferiorityResult,
 )
+from src.evaluation.stats import (
+    bootstrap_ci,
+    compare_policies,
+    evaluate_rq3_non_inferiority,
+    holm_adjust,
+    mcnemar_exact_test,
+    paired_bootstrap_ci,
+    paired_sign_flip_pvalue,
+)
 
 __all__ = [
     "AnnotatedGoldenQAItem",
@@ -62,6 +60,7 @@ __all__ = [
     "CallableJudgeBackend",
     "ChunkMatchDetail",
     "ClaimVerdict",
+    "E1_POLICIES",
     "EvalRequestInput",
     "EvalRequestMetrics",
     "EvidenceSpec",
@@ -77,31 +76,30 @@ __all__ = [
     "QATags",
     "RQ3NonInferiorityResult",
     "RelevantArticleRef",
-    "annotate_qa_item",
     "apply_tokenizer_truncation",
-    "audit_coverage",
     "bootstrap_ci",
     "build_judge_prompt",
-    "build_kb_lookup_from_qa",
-    "build_review_queue",
+    "build_offline_bm25_pool",
     "check_chunk_intact",
     "compare_policies",
     "compute_citation_f1",
     "create_judge_backend",
+    "evaluate_policy_suite",
     "evaluate_prompt_preservation",
     "evaluate_rq3_non_inferiority",
     "extract_context_section",
     "extract_legal_citations",
-    "filter_sec3_by_sec2",
     "holm_adjust",
-    "load_raw_golden_qa",
+    "load_frozen_pools",
+    "load_qa_items",
     "mcnemar_exact_test",
     "paired_bootstrap_ci",
+    "paired_sign_flip_pvalue",
     "parse_golden_qa_context",
     "parse_judge_response",
     "parse_prompt_article_blocks",
+    "print_summary_table",
     "probe_legal_prompt_builder",
     "score_request",
-    "stratified_split",
     "summarize_policy",
 ]

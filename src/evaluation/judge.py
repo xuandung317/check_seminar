@@ -15,8 +15,10 @@ import time
 import urllib.error
 import urllib.request
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Sequence
+from typing import Any, Callable
 
+from src.context_budgeting.formatter import format_chat_prompt, load_hf_tokenizer
+from src.evaluation.context_probe import extract_context_section
 from src.evaluation.schemas import AnnotatedGoldenQAItem, ClaimVerdict, ExpectedClaim, JudgeEvaluation
 
 logger = logging.getLogger(__name__)
@@ -30,15 +32,6 @@ JUDGE_SYSTEM_PROMPT = (
 )
 
 _CODE_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)\s*```", re.DOTALL | re.IGNORECASE)
-
-
-def _extract_context_section(prompt_text: str) -> str:
-    """Extract only the legal context block from a formatted user prompt if present."""
-    text = (prompt_text or "").strip()
-    marker = "[CÂU HỎI PHÁP LÝ]"
-    if marker in text:
-        return text.split(marker, 1)[0].strip()
-    return text
 
 
 def _effective_claims(qa_item: AnnotatedGoldenQAItem) -> list[ExpectedClaim]:
@@ -65,7 +58,7 @@ def build_judge_prompt(
             flags.append("TỪ CHỐI/KHÔNG SUY DIỄN")
         claim_lines.append(f"- {c.claim_id} [{' | '.join(flags)}]: {c.text}")
 
-    context_block = _extract_context_section(prompt_text) or "(Không có ngữ cảnh)"
+    context_block = extract_context_section(prompt_text) or "(Không có ngữ cảnh)"
     return (
         f"[CÂU HỎI PHÁP LÝ]\n{qa_item.question.strip()}\n\n"
         f"[NGỮ CẢNH PHÁP LÝ ĐÃ CUNG CẤP CHO MÔ HÌNH]\n{context_block}\n\n"
@@ -308,17 +301,27 @@ class LocalHFJudgeBackend(BaseJudgeBackend):
         max_new_tokens: int = 768,
     ):
         import torch
-        from transformers import AutoModelForCausalLM, AutoTokenizer
+        from transformers import AutoModelForCausalLM
 
         self.model_name = model
         self.max_input_tokens = max_input_tokens
         self.max_new_tokens = max_new_tokens
         self.judge_id = f"local_hf:{model}"
 
-        dtype_map = {"float16": torch.float16, "fp16": torch.float16, "bfloat16": torch.bfloat16, "float32": torch.float32}
-        dtype = dtype_map.get(torch_dtype.lower(), torch.float16)
+        dtype_map = {
+            "float16": torch.float16,
+            "fp16": torch.float16,
+            "bfloat16": torch.bfloat16,
+            "bf16": torch.bfloat16,
+            "float32": torch.float32,
+            "fp32": torch.float32,
+        }
+        dtype_key = torch_dtype.strip().lower()
+        if dtype_key not in dtype_map:
+            raise ValueError(f"Unsupported torch_dtype={torch_dtype!r}; expected one of {sorted(dtype_map)}")
+        dtype = dtype_map[dtype_key]
 
-        self.tokenizer = AutoTokenizer.from_pretrained(model)
+        self.tokenizer = load_hf_tokenizer(model)
         load_kwargs: dict[str, Any] = {"device_map": "auto"}
         if load_in_4bit:
             from transformers import BitsAndBytesConfig
@@ -336,14 +339,7 @@ class LocalHFJudgeBackend(BaseJudgeBackend):
     def complete_json(self, system_prompt: str, user_prompt: str) -> str:
         import torch
 
-        messages = [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ]
-        if hasattr(self.tokenizer, "apply_chat_template"):
-            chat_text = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-        else:
-            chat_text = f"{system_prompt}\n\n{user_prompt}\n"
+        chat_text = format_chat_prompt(user_prompt, tokenizer=self.tokenizer, system_prompt=system_prompt)
 
         inputs = self.tokenizer(
             chat_text,

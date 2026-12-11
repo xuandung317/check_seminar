@@ -35,7 +35,6 @@ class LegalSegment:
     index: int
     line_group: int
     text: str
-    tokens: int
     is_lead_in: bool
     has_exception: bool
     has_condition: bool
@@ -50,7 +49,7 @@ def split_legal_segments(text: str) -> list[tuple[int, str]]:
     Thứ tự ưu tiên ranh giới:
     1. Dòng cấu trúc (Điều, Khoản, Điểm, tiểu mục `- `, `+ `, `• `, `1.1.`, `b.1)`).
     2. Câu hoàn chỉnh trong cùng một dòng dài.
-    3. Mệnh đề kết thúc bằng dấu `;` nếu một câu đơn vẫn quá dài (> 80 từ).
+    3. Mệnh đề kết thúc bằng dấu `;` nếu một câu đơn vẫn quá dài (> 75 từ).
     """
     raw = (text or "").strip()
     if not raw:
@@ -183,7 +182,6 @@ def extract_legal_span(
                 index=idx,
                 line_group=lg,
                 text=txt,
-                tokens=token_counter(txt),
                 is_lead_in=is_lead,
                 has_exception=has_substantive_exception(txt),
                 has_condition=has_legal_condition(txt),

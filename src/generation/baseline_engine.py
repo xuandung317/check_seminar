@@ -134,16 +134,14 @@ class BaselineHFEngine(BaseGenerationEngine):
 
             try:
                 try:
-                    if self.tokenizer is None:
-                        self.tokenizer = AutoTokenizer.from_pretrained(model_id, local_files_only=True)
+                    self.tokenizer = AutoTokenizer.from_pretrained(model_id, local_files_only=True)
                     self.model = AutoModelForCausalLM.from_pretrained(
                         model_id,
                         local_files_only=True,
                         **load_kwargs,
                     )
                 except Exception:
-                    if self.tokenizer is None:
-                        self.tokenizer = AutoTokenizer.from_pretrained(model_id)
+                    self.tokenizer = AutoTokenizer.from_pretrained(model_id)
                     self.model = AutoModelForCausalLM.from_pretrained(
                         model_id,
                         **load_kwargs,
@@ -215,7 +213,6 @@ class BaselineHFEngine(BaseGenerationEngine):
             total_generation_ms=round(total_ms, 2),
             tokens_per_sec=tps,
             prompt_tokens=prompt_tokens,
-            input_tokens_pre_truncation=prompt_tokens,
             completion_tokens=completion_tokens,
             vram_allocated_mb=vram,
             peak_vram_mb=vram,
@@ -254,43 +251,17 @@ class BaselineHFEngine(BaseGenerationEngine):
             self._active_requests += 1
 
         vram_before = get_gpu_memory_mb(self.device)
-        hard_cap = max(1, int(self.config.max_input_tokens))
-        tok_max = getattr(self.tokenizer, "model_max_length", None)
-        if isinstance(tok_max, int) and 0 < tok_max < 1_000_000:
-            hard_cap = min(hard_cap, tok_max)
 
         try:
             t_input_start = time.perf_counter()
             formatted_chat = self._build_chat_inputs(prompt, sys_prompt)
             input_device = getattr(self.model, "device", self.device)
-            full_inputs = self.tokenizer(
+            inputs = self.tokenizer(
                 formatted_chat,
                 return_tensors="pt",
-                truncation=False,
-            )
-            pre_truncation_tokens = int(full_inputs["input_ids"].shape[-1])
-            was_truncated = pre_truncation_tokens > hard_cap
-            if was_truncated:
-                logger.warning(
-                    "[BaselineHFEngine] Formatted chat prompt exceeded model hard cap "
-                    "(%d > %d tokens); truncating %d tokens.",
-                    pre_truncation_tokens,
-                    hard_cap,
-                    pre_truncation_tokens - hard_cap,
-                )
-                inputs = self.tokenizer(
-                    formatted_chat,
-                    return_tensors="pt",
-                    truncation=True,
-                    max_length=hard_cap,
-                )
-                if int(inputs["input_ids"].shape[-1]) > hard_cap:
-                    for k, v in list(inputs.items()):
-                        if hasattr(v, "ndim") and v.ndim >= 2 and v.shape[-1] > hard_cap:
-                            inputs[k] = v[..., :hard_cap]
-                inputs = inputs.to(input_device)
-            else:
-                inputs = full_inputs.to(input_device)
+                truncation=True,
+                max_length=4096,
+            ).to(input_device)
 
             prompt_tokens = int(inputs["input_ids"].shape[-1])
 
@@ -380,8 +351,6 @@ class BaselineHFEngine(BaseGenerationEngine):
                 total_generation_ms=round(total_gen_ms, 2),
                 tokens_per_sec=tokens_per_sec,
                 prompt_tokens=prompt_tokens,
-                input_tokens_pre_truncation=pre_truncation_tokens,
-                was_truncated=was_truncated,
                 completion_tokens=completion_tokens,
                 finish_reason=finish_reason,
                 input_preparation_ms=round(input_preparation_ms, 2),

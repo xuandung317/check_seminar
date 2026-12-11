@@ -1,98 +1,16 @@
 """Mở rộng chuỗi chunk cha và đóng gói ngữ cảnh theo Hybrid Overflow Policy + Span Extraction."""
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from typing import Callable, Sequence
 
 from src.context_budgeting.config import ContextBudgetConfig
+from src.context_budgeting.exception_guardrail import qualifies_for_exception_guardrail
 from src.context_budgeting.formatter import render_context_blocks
-from src.context_budgeting.legal_cues import EXCEPTION_QUERY_RE, has_substantive_exception
 from src.context_budgeting.schemas import ArticleKey, EvidenceSpanMeta, article_key
 from src.context_budgeting.scoring import tokenize_vi
 from src.context_budgeting.span_extraction import build_intact_span_meta, extract_legal_span
 from src.kb.schemas import KBChunk
-
-_CLAUSE_REF_RE = re.compile(r"\bkhoản\s+(\d+)\b", re.IGNORECASE)
-_STANDALONE_EXCEPTION_START_RE = re.compile(
-    r"^(?:(?:\d+\.\s*|[a-zđ]\)\s*))?"
-    r"(?:trừ\s+(?:trường\s+hợp|các\s+trường\s+hợp|khi)|ngoại\s+trừ|"
-    r"không\s+áp\s+dụng|không\s+(?:bị\s+)?xử\s+phạt|miễn\s+trách\s+nhiệm)\b",
-    re.IGNORECASE,
-)
-
-
-def _qualifies_for_exception_guardrail(
-    cand: KBChunk,
-    *,
-    query: str,
-    q_tokens: set[str],
-    selected_chunks: Sequence[KBChunk],
-    articles_seen: set[ArticleKey],
-    raw_ret: float,
-    anchor_floor: float,
-    rescue_floor: float,
-    max_raw: float,
-    for_soft_overflow: bool,
-) -> bool:
-    """Xác định chunk ngoại lệ có đủ điều kiện được bảo vệ (đặc biệt khi vượt ngân sách mềm).
-
-    Phân biệt rành mạch:
-    - Ngoại lệ độc lập cấp Khoản/Điều, Điểm ngoại lệ đứng đầu cùng Khoản cha, hoặc chunk ngoại lệ
-      có độ liên quan trực tiếp với câu hỏi -> ĐƯỢC bảo vệ.
-    - Điểm xử phạt độc lập không liên quan câu hỏi nhưng có cụm '(trừ trường hợp ...)' trong ngoặc
-      -> KHÔNG được miễn ngưỡng điểm hay kích hoạt `soft_overflow_exception`.
-    """
-    if not has_substantive_exception(cand.text):
-        return False
-    cand_art = article_key(cand)
-    if selected_chunks and cand_art not in articles_seen:
-        return False
-
-    query_asks_exception = bool(EXCEPTION_QUERY_RE.search(query or ""))
-    # Đo trùng lặp từ khóa trên chính văn bản chunk (không gộp câu dẫn Khoản cha chung chung)
-    cand_tokens = tokenize_vi(cand.text)
-    lex_self = (len(q_tokens & cand_tokens) / max(1, len(q_tokens))) if q_tokens else 0.0
-    is_standalone_exc = bool(_STANDALONE_EXCEPTION_START_RE.search((cand.text or "").strip()))
-
-    selected_parents = {c.parent_id for c in selected_chunks if c.parent_id} | {
-        c.chunk_id for c in selected_chunks if c.kind != "point"
-    }
-    same_parent = bool(cand.parent_id and cand.parent_id in selected_parents)
-
-    if cand.kind != "point":
-        selected_clauses = {
-            c.clause_no for c in selected_chunks if article_key(c) == cand_art and c.clause_no is not None
-        }
-        ref_clauses = {int(m.group(1)) for m in _CLAUSE_REF_RE.finditer(cand.text or "")}
-        if selected_clauses & ref_clauses:
-            return True
-        if is_standalone_exc and (raw_ret >= anchor_floor or query_asks_exception or lex_self >= 0.15):
-            return True
-        if query_asks_exception and (raw_ret >= anchor_floor or lex_self >= 0.15):
-            return True
-        if for_soft_overflow:
-            return (
-                (raw_ret >= rescue_floor and (lex_self >= 0.20 or not q_tokens))
-                or (max_raw > 0 and raw_ret >= 0.75 * max_raw and lex_self >= 0.12)
-                or (raw_ret >= anchor_floor and lex_self >= 0.35)
-            )
-        return raw_ret >= anchor_floor and (lex_self >= 0.15 or not q_tokens)
-
-    # Ngoại lệ cấp Điểm: chỉ bảo vệ khi đứng đầu cùng Khoản cha hoặc liên quan trực tiếp tới câu hỏi
-    if same_parent and is_standalone_exc:
-        return True
-    if same_parent and query_asks_exception and (raw_ret >= anchor_floor or lex_self >= 0.20):
-        return True
-    if for_soft_overflow:
-        if query_asks_exception and raw_ret >= rescue_floor and (lex_self >= 0.20 or not q_tokens):
-            return True
-        return (raw_ret >= rescue_floor and (lex_self >= 0.30 or not q_tokens)) or (
-            raw_ret >= anchor_floor and lex_self >= 0.45
-        )
-    return (raw_ret >= rescue_floor and (lex_self >= 0.20 or not q_tokens)) or (
-        raw_ret >= anchor_floor and lex_self >= 0.35
-    )
 
 
 @dataclass
@@ -123,7 +41,7 @@ def resolve_ancestor_chain(
     if not parent_expansion:
         return [chunk]
     chain: list[KBChunk] = [chunk]
-    seen = {chunk.chunk_id}  # Tránh lặp vô hạn nếu dữ liệu có vòng tham chiếu
+    seen = {chunk.chunk_id}
     curr: KBChunk | None = chunk
     while curr is not None and curr.parent_id and curr.parent_id not in seen:
         parent = chunk_lookup.get(curr.parent_id)
@@ -157,14 +75,7 @@ def _extract_unit_spans(
     score_map: dict[str, float],
     token_counter: Callable[[str], int],
 ) -> tuple[list[KBChunk], list[EvidenceSpanMeta], int]:
-    """Trích xuất span an toàn cho đơn vị `[tổ tiên..., chunk]` mà KHÔNG bao giờ loại bỏ chunk cha.
-
-    Chiến lược phân bổ token trong đơn vị:
-    - Đo chính xác chi phí khung header/tiền tố `[Khoản - Điểm]` của chính đơn vị này.
-    - Ưu tiên giữ nguyên văn các chunk cha ngắn (câu dẫn Khoản/Điều); chỉ trích xuất span trên
-      chunk cha nếu bản thân chunk cha quá dài.
-    - Phần ngân sách còn lại cấp cho chunk đích để trích xuất theo ranh giới pháp lý.
-    """
+    """Trích xuất span an toàn cho đơn vị `[tổ tiên..., chunk]` mà KHÔNG bao giờ loại bỏ chunk cha."""
     skeleton_new = [u.model_copy(update={"text": ""}) for u in new_chunks]
     overhead = _measure_rendered_tokens(
         list(base_chunks) + skeleton_new,
@@ -184,7 +95,6 @@ def _extract_unit_spans(
         total_parent_tokens = sum(parent_orig_tokens)
         leaf_orig_tokens = token_counter(leaf.text)
 
-        # Luôn giữ nguyên chunk cha ngắn nếu vẫn còn đủ không gian tối thiểu cho chunk con
         parent_cap = max(24, int(avail * 0.45)) if parents else 0
         used_by_parents = 0
         if parents:
@@ -194,7 +104,6 @@ def _extract_unit_spans(
                     out_metas.append(build_intact_span_meta(p, token_counter))
                 used_by_parents = total_parent_tokens
             else:
-                # Chỉ trích xuất span ở những chunk cha vượt ngưỡng chia sẻ
                 rem_parent_budget = parent_cap
                 for idx, (p, p_tok) in enumerate(zip(parents, parent_orig_tokens)):
                     slots_left = len(parents) - idx
@@ -225,13 +134,41 @@ def _extract_unit_spans(
         return out_chunks, out_metas, rendered_tokens
 
     ext_chunks, ext_metas, rendered = _run_allocation(avail_text_tokens)
-    # Tinh chỉnh thêm 1 vòng nếu ghép token sau render vượt nhẹ target_total_tokens
     if rendered > target_total_tokens and avail_text_tokens > 24:
         tighter = max(16, avail_text_tokens - (rendered - target_total_tokens) - 2)
         ext_chunks2, ext_metas2, rendered2 = _run_allocation(tighter)
         if rendered2 < rendered:
             return ext_chunks2, ext_metas2, rendered2
     return ext_chunks, ext_metas, rendered
+
+
+def _prepare_candidate_unit(
+    cand: KBChunk,
+    *,
+    chunk_lookup: dict[str, KBChunk],
+    selected_chunks: Sequence[KBChunk],
+    selected_set: set[str],
+    articles_seen: set[ArticleKey],
+    max_articles: int,
+    config: ContextBudgetConfig,
+    score_map: dict[str, float],
+    token_counter: Callable[[str], int],
+) -> tuple[list[KBChunk], set[ArticleKey], int] | None:
+    """Dựng chuỗi cha-con mới chưa chọn, kiểm tra `max_articles` và đo tổng token sau khi ghép."""
+    unit = resolve_ancestor_chain(cand, chunk_lookup, parent_expansion=config.parent_expansion)
+    new_chunks = [u for u in unit if u.chunk_id not in selected_set]
+    if not new_chunks:
+        return None
+    tentative_articles = articles_seen | {article_key(u) for u in new_chunks}
+    if selected_chunks and len(tentative_articles) > max_articles:
+        return None
+    trial_tokens = _measure_rendered_tokens(
+        list(selected_chunks) + new_chunks,
+        hierarchy_grouping=config.hierarchy_grouping,
+        score_map=score_map,
+        token_counter=token_counter,
+    )
+    return new_chunks, tentative_articles, trial_tokens
 
 
 def pack_chunks_within_budget(
@@ -289,7 +226,7 @@ def pack_chunks_within_budget(
         if cand.chunk_id in selected_set:
             continue
         raw_ret = raw_ret_map.get(cand.chunk_id, 0.0)
-        is_protected_exc = config.exception_guardrail and _qualifies_for_exception_guardrail(
+        is_protected_exc = config.exception_guardrail and qualifies_for_exception_guardrail(
             cand,
             query=query,
             q_tokens=q_tokens,
@@ -304,22 +241,21 @@ def pack_chunks_within_budget(
         if selected_chunks and raw_ret < anchor_floor and not is_protected_exc:
             continue
 
-        unit = resolve_ancestor_chain(cand, chunk_lookup, parent_expansion=config.parent_expansion)
-        new_chunks = [u for u in unit if u.chunk_id not in selected_set]
-        if not new_chunks:
-            continue
-
-        tentative_articles = articles_seen | {article_key(u) for u in new_chunks}
-        if selected_chunks and len(tentative_articles) > max_articles:
-            continue
-
-        # Tầng 1: Giữ nguyên văn toàn bộ chuỗi cha-con trong ngân sách
-        trial_tokens = _measure_rendered_tokens(
-            selected_chunks + new_chunks,
-            hierarchy_grouping=config.hierarchy_grouping,
+        prepared = _prepare_candidate_unit(
+            cand,
+            chunk_lookup=chunk_lookup,
+            selected_chunks=selected_chunks,
+            selected_set=selected_set,
+            articles_seen=articles_seen,
+            max_articles=max_articles,
+            config=config,
             score_map=score_map,
             token_counter=token_counter,
         )
+        if prepared is None:
+            continue
+        new_chunks, tentative_articles, trial_tokens = prepared
+
         if trial_tokens <= effective_budget:
             _admit(
                 new_chunks,
@@ -329,7 +265,6 @@ def pack_chunks_within_budget(
             continue
 
         if selected_chunks:
-            # Trì hoãn sang Vòng 2 để không cướp ngân sách của các chunk nguyên văn nhỏ hơn
             overflow_deferred.append(cand)
             continue
 
@@ -386,7 +321,7 @@ def pack_chunks_within_budget(
             if cand.chunk_id in selected_set:
                 continue
             raw_ret = raw_ret_map.get(cand.chunk_id, 0.0)
-            is_protected_exc = config.exception_guardrail and _qualifies_for_exception_guardrail(
+            is_protected_exc = config.exception_guardrail and qualifies_for_exception_guardrail(
                 cand,
                 query=query,
                 q_tokens=q_tokens,
@@ -401,22 +336,21 @@ def pack_chunks_within_budget(
             if not is_protected_exc and raw_ret < rescue_floor:
                 continue
 
-            unit = resolve_ancestor_chain(cand, chunk_lookup, parent_expansion=config.parent_expansion)
-            new_chunks = [u for u in unit if u.chunk_id not in selected_set]
-            if not new_chunks:
-                continue
-
-            tentative_articles = articles_seen | {article_key(u) for u in new_chunks}
-            if len(tentative_articles) > max_articles:
-                continue
-
-            # Nếu sau Vòng 1 (do cha đã được nạp cùng anh em) mà bản nguyên văn đã vừa thì nhận nguyên văn
-            trial_tokens = _measure_rendered_tokens(
-                selected_chunks + new_chunks,
-                hierarchy_grouping=config.hierarchy_grouping,
+            prepared = _prepare_candidate_unit(
+                cand,
+                chunk_lookup=chunk_lookup,
+                selected_chunks=selected_chunks,
+                selected_set=selected_set,
+                articles_seen=articles_seen,
+                max_articles=max_articles,
+                config=config,
                 score_map=score_map,
                 token_counter=token_counter,
             )
+            if prepared is None:
+                continue
+            new_chunks, tentative_articles, trial_tokens = prepared
+
             if trial_tokens <= effective_budget:
                 _admit(
                     new_chunks,
@@ -444,7 +378,6 @@ def pack_chunks_within_budget(
                         overflow_policy_action = "span_extracted"
                     continue
 
-            # Với chunk ngoại lệ thực chất được guardrail bảo vệ, cho phép soft overflow có kiểm soát (kèm cha)
             if is_protected_exc:
                 if trial_tokens <= soft_cap:
                     _admit(

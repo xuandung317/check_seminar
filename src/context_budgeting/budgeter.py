@@ -15,9 +15,14 @@ from src.context_budgeting.formatter import (
     count_text_tokens,
     render_context_blocks,
 )
+from src.context_budgeting.exception_guardrail import promote_exception_candidates
 from src.context_budgeting.packing import PackingOutcome, pack_chunks_within_budget
-from src.context_budgeting.schemas import ContextSelectionResult, DifficultyEstimate
-from src.context_budgeting.scoring import flatten_candidates, promote_exception_candidates, score_candidates
+from src.context_budgeting.schemas import ArticleKey, ContextSelectionResult, DifficultyEstimate
+from src.context_budgeting.scoring import (
+    compute_article_affinities,
+    flatten_candidates,
+    score_candidates,
+)
 from src.kb.schemas import KBChunk
 from src.retrieval.schemas import RetrievedArticle, RetrievedChunk
 
@@ -79,11 +84,14 @@ class LegalContextBudgeter:
         query: str,
         flat: Sequence[RetrievedChunk],
         chunk_lookup: dict[str, KBChunk] | None = None,
+        article_scores: dict[ArticleKey, float] | None = None,
     ) -> tuple[int, int, float, DifficultyEstimate | None]:
         """Xác định `(budget_tokens, max_articles, min_score_ratio, difficulty_estimate)`."""
         if not self.config.adaptive_budget:
             return self.config.fixed_context_tokens, self.config.max_articles, self.config.min_score_ratio, None
-        est = estimate_query_difficulty(query, flat, self.config, chunk_lookup=chunk_lookup)
+        est = estimate_query_difficulty(
+            query, flat, self.config, chunk_lookup=chunk_lookup, article_scores=article_scores
+        )
         d = est.predicted_difficulty
         return est.token_budget, self.config.adaptive_max_articles[d], self.config.adaptive_min_score_ratio[d], est
 
@@ -134,8 +142,13 @@ class LegalContextBudgeter:
         empty_prompt_tokens = self._count_chat_tokens(build_user_prompt(query, ""), sys_prompt)
         hard_cap_context_tokens = max(0, hard_cap - empty_prompt_tokens) if hard_cap is not None else None
 
-        # 1. Làm phẳng ứng viên và xử lý sớm khi không có kết quả truy xuất
-        flat = flatten_candidates(candidates)
+        # 1. Làm phẳng ứng viên (bảo toàn điểm Reranker cấp Điều nếu có >= 2 Điều) và xử lý sớm khi rỗng
+        article_scores: dict[ArticleKey, float] | None = (
+            compute_article_affinities(candidates)  # type: ignore[arg-type]
+            if candidates and isinstance(candidates[0], RetrievedArticle)
+            else None
+        )
+        flat = flatten_candidates(candidates, article_scores=article_scores)
         if not flat:
             used_tokens = self._count_tokens(EMPTY_CONTEXT_TEXT)
             budget = self.config.fixed_context_tokens
@@ -166,7 +179,9 @@ class LegalContextBudgeter:
         # 2. Dựng bảng tra cứu chunk, chấm điểm ưu tiên và chốt ngân sách theo độ khó
         chunk_lookup = {**self.kb_by_id, **(kb_by_id or {}), **{c.chunk_id: c for c in flat}}
         score_map, raw_ret_map, max_ret = score_candidates(query, flat, chunk_lookup, self.config)
-        budget, eff_max_articles, eff_min_ratio, diff_est = self._resolve_budget_params(query, flat, chunk_lookup)
+        budget, eff_max_articles, eff_min_ratio, diff_est = self._resolve_budget_params(
+            query, flat, chunk_lookup, article_scores=article_scores
+        )
 
         eff_budget = min(budget, hard_cap_context_tokens) if hard_cap_context_tokens is not None else budget
         was_hard_capped = hard_cap_context_tokens is not None and eff_budget < budget
@@ -239,8 +254,8 @@ class LegalContextBudgeter:
         overflow_reason = (outcome.overflow_reason or "top1_unit_exceeds_budget") if is_overflow else None
 
         if is_overflow:
-            logger.warning(
-                "Context budgeting vượt ngân sách (%s, action=%s): used=%d > budget=%d (+%d tokens)",
+            logger.debug(
+                "Context budgeting soft overflow (%s, action=%s): used=%d > budget=%d (+%d tokens)",
                 self.config.policy_name,
                 outcome.overflow_policy_action,
                 used_tokens,

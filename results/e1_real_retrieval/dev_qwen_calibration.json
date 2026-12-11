@@ -1,0 +1,67 @@
+{
+  "n_dev_questions": 100,
+  "token_to_word_ratio_median": 1.3755,
+  "token_to_word_ratio_mean": 1.3852,
+  "base_budgets": {
+    "fixed": 460,
+    "adaptive": {
+      "easy": 270,
+      "medium": 380,
+      "hard": 480
+    }
+  },
+  "recommended_qwen_budgets": {
+    "fixed": 630,
+    "adaptive": {
+      "easy": 370,
+      "medium": 520,
+      "hard": 660
+    }
+  },
+  "dev_probe_base": {
+    "B0": {
+      "cer": 0.5169,
+      "mec": 0.33,
+      "eor": 0.25,
+      "in_tok": 662.29,
+      "overflow": 0
+    },
+    "B1": {
+      "cer": 0.6468,
+      "mec": 0.5,
+      "eor": 0.25,
+      "in_tok": 678.63,
+      "overflow": 3
+    },
+    "B2": {
+      "cer": 0.6139,
+      "mec": 0.46,
+      "eor": 0.25,
+      "in_tok": 630.66,
+      "overflow": 4
+    }
+  },
+  "dev_probe_scaled": {
+    "B0": {
+      "cer": 0.5662,
+      "mec": 0.37,
+      "eor": 0.25,
+      "in_tok": 826.31,
+      "overflow": 0
+    },
+    "B1": {
+      "cer": 0.6934,
+      "mec": 0.54,
+      "eor": 0.25,
+      "in_tok": 828.26,
+      "overflow": 3
+    },
+    "B2": {
+      "cer": 0.6868,
+      "mec": 0.54,
+      "eor": 0.25,
+      "in_tok": 761.88,
+      "overflow": 2
+    }
+  }
+}

@@ -1,7 +1,7 @@
 """Kiểu dữ liệu và schema đầu ra cho bộ chọn lọc ngữ cảnh pháp lý."""
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
 
@@ -13,9 +13,14 @@ QueryDifficulty = Literal["easy", "medium", "hard"]
 ArticleKey = tuple[str, str]
 
 
-def article_key(chunk: KBChunk) -> ArticleKey:
+class _HasArticleRef(Protocol):
+    law_id: str
+    article_id: str
+
+
+def article_key(obj: _HasArticleRef) -> ArticleKey:
     """Trả về khóa chuẩn hóa `(law_id, article_id)` dạng chữ thường để gom theo Điều."""
-    return chunk.law_id.strip().lower(), str(chunk.article_id).strip().lower()
+    return obj.law_id.strip().lower(), str(obj.article_id).strip().lower()
 
 
 class DifficultyEstimate(BaseModel):

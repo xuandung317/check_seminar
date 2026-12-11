@@ -1,0 +1,476 @@
+"""Resumable 5-stage E1 benchmark execution stages (export-pools, calibrate, generate, judge, finalize)."""
+from __future__ import annotations
+
+import json
+import logging
+import random
+import statistics
+import time
+from pathlib import Path
+from typing import Any, Sequence
+
+from src.context_budgeting import (
+    ArticleChunkLookup,
+    BudgetPolicyName,
+    LegalContextBudgeter,
+    build_policy_config,
+    count_text_tokens,
+)
+from src.context_budgeting.formatter import DEFAULT_LEGAL_SYSTEM_PROMPT
+from src.context_budgeting.schemas import article_key
+from src.evaluation.e1_io import (
+    E1_POLICIES,
+    append_jsonl,
+    get_git_commit,
+    load_frozen_pools,
+    read_jsonl_map,
+    unpack_pool_entry,
+)
+from src.evaluation.judge import BaseJudgeBackend
+from src.evaluation.policy_eval import evaluate_policy_suite, print_summary_table
+from src.evaluation.schemas import AnnotatedGoldenQAItem
+
+logger = logging.getLogger(__name__)
+
+
+def _article_hit(item: AnnotatedGoldenQAItem, articles: Sequence[dict[str, Any]]) -> bool:
+    gold = {article_key(a) for a in item.relevant_articles}
+    if not gold:
+        return False
+    found = {(str(a["law_id"]).strip().lower(), str(a["article_id"]).strip().lower()) for a in articles}
+    return bool(gold & found)
+
+
+def export_frozen_pools(
+    items: Sequence[AnnotatedGoldenQAItem],
+    out_json: Path,
+    *,
+    retrieval_pipeline: Any,
+    top_k_articles: int = 4,
+    progress_every: int = 20,
+) -> dict[str, Any]:
+    """Run E0 retrieval once per question and freeze candidate articles + full article KB chunks."""
+    checkpoint_path = out_json.with_suffix(".checkpoint.jsonl")
+    done_map = read_jsonl_map(checkpoint_path)
+    total = len(items)
+    t_start = time.perf_counter()
+    article_lookup = ArticleChunkLookup()
+
+    if done_map:
+        logger.info("Resuming export-pools: %d/%d qids already cached in %s", len(done_map), total, checkpoint_path)
+
+    for idx, item in enumerate(items, start=1):
+        if item.id in done_map:
+            continue
+        ret_res = retrieval_pipeline.search(item.question, top_k=top_k_articles)
+        kb_map = article_lookup.fetch_for_pipeline(retrieval_pipeline, ret_res.articles)
+        entry = {
+            "qid": item.id,
+            "question": item.question,
+            "top_k_articles": top_k_articles,
+            "retrieval_ms": ret_res.latency_ms,
+            "total_chunks_retrieved": ret_res.total_chunks_retrieved,
+            "articles": [a.model_dump() for a in ret_res.articles],
+            "kb_chunks": [c.model_dump() for c in kb_map.values()],
+        }
+        append_jsonl(checkpoint_path, entry)
+        done_map[item.id] = entry
+
+        if idx % progress_every == 0 or idx == total:
+            hits = sum(1 for it in items if it.id in done_map and _article_hit(it, done_map[it.id]["articles"]))
+            elapsed = time.perf_counter() - t_start
+            print(
+                f"[export-pools] {len(done_map)}/{total} done | "
+                f"E0 Hit@{top_k_articles}={hits / max(1, len(done_map)):.2%} | elapsed={elapsed:.1f}s",
+                flush=True,
+            )
+
+    ordered = {item.id: done_map[item.id] for item in items}
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_json.write_text(json.dumps(ordered, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    hits = sum(1 for it in items if _article_hit(it, ordered[it.id]["articles"]))
+    mean_ms = statistics.mean(float(ordered[it.id].get("retrieval_ms", 0.0)) for it in items) if items else 0.0
+    mean_kb = statistics.mean(len(ordered[it.id].get("kb_chunks", [])) for it in items) if items else 0.0
+    summary = {
+        "n_questions": total,
+        "top_k_articles": top_k_articles,
+        "e0_article_hit_rate": round(hits / max(1, total), 4),
+        "mean_retrieval_ms": round(mean_ms, 2),
+        "mean_kb_chunks_per_query": round(mean_kb, 1),
+        "out_json": str(out_json),
+    }
+    print(f"[export-pools] COMPLETE: {json.dumps(summary, ensure_ascii=False)}", flush=True)
+    return summary
+
+
+def calibrate_qwen_budgets_on_dev(
+    dev_items: Sequence[AnnotatedGoldenQAItem],
+    *,
+    tokenizer: Any,
+    pools: dict[str, Any] | None = None,
+    base_fixed: int = 460,
+    base_adaptive: dict[str, int] | None = None,
+    max_articles: int = 3,
+    max_input_tokens: int = 4096,
+) -> dict[str, Any]:
+    """Measure exact HF-tokenizer/word_estimate ratio on Dev 100 ONLY and compare unscaled vs scaled budgets."""
+    base_adapt = base_adaptive or {"easy": 270, "medium": 380, "hard": 480}
+    ratios: list[float] = []
+    for item in dev_items:
+        text = (item.context or "").strip()
+        if not text:
+            continue
+        w_cnt = count_text_tokens(text)
+        t_cnt = count_text_tokens(text, tokenizer=tokenizer)
+        if w_cnt > 0:
+            ratios.append(t_cnt / w_cnt)
+
+    median_ratio = statistics.median(ratios) if ratios else 1.5
+    mean_ratio = statistics.mean(ratios) if ratios else 1.5
+
+    def _round10(val: float) -> int:
+        return max(64, int(round(val / 10.0) * 10))
+
+    scaled_fixed = _round10(base_fixed * median_ratio)
+    scaled_adapt = {k: _round10(v * median_ratio) for k, v in base_adapt.items()}
+
+    rep_base = evaluate_policy_suite(
+        dev_items,
+        list(E1_POLICIES),
+        pools=pools,
+        fixed_context_tokens=base_fixed,
+        adaptive_budgets=base_adapt,
+        tokenizer=tokenizer,
+        max_articles=max_articles,
+        max_input_tokens=max_input_tokens,
+        n_resamples=200,
+    )
+    rep_scaled = evaluate_policy_suite(
+        dev_items,
+        list(E1_POLICIES),
+        pools=pools,
+        fixed_context_tokens=scaled_fixed,
+        adaptive_budgets=scaled_adapt,
+        tokenizer=tokenizer,
+        max_articles=max_articles,
+        max_input_tokens=max_input_tokens,
+        n_resamples=200,
+    )
+
+    result = {
+        "n_dev_questions": len(dev_items),
+        "token_to_word_ratio_median": round(median_ratio, 4),
+        "token_to_word_ratio_mean": round(mean_ratio, 4),
+        "base_budgets": {"fixed": base_fixed, "adaptive": base_adapt},
+        "recommended_qwen_budgets": {"fixed": scaled_fixed, "adaptive": scaled_adapt},
+        "dev_probe_base": {
+            p: {
+                "cer": rep_base["summaries"][p]["overall"]["cer"]["mean"],
+                "mec": rep_base["summaries"][p]["overall"]["mec"]["mean"],
+                "eor": rep_base["summaries"][p]["overall"]["eor"],
+                "in_tok": rep_base["summaries"][p]["overall"]["input_tokens_total"]["mean"],
+                "overflow": rep_base["budgeting_diagnostics"][p]["overflow_count"],
+            }
+            for p in E1_POLICIES
+        },
+        "dev_probe_scaled": {
+            p: {
+                "cer": rep_scaled["summaries"][p]["overall"]["cer"]["mean"],
+                "mec": rep_scaled["summaries"][p]["overall"]["mec"]["mean"],
+                "eor": rep_scaled["summaries"][p]["overall"]["eor"],
+                "in_tok": rep_scaled["summaries"][p]["overall"]["input_tokens_total"]["mean"],
+                "overflow": rep_scaled["budgeting_diagnostics"][p]["overflow_count"],
+            }
+            for p in E1_POLICIES
+        },
+    }
+    print("=" * 92)
+    print(
+        f"DEV QWEN-TOKENIZER CALIBRATION (N={len(dev_items)}): "
+        f"median token/word ratio = {median_ratio:.3f} (mean = {mean_ratio:.3f})"
+    )
+    print(f"  Base budgets   : fixed={base_fixed}, adaptive={base_adapt}")
+    print(f"  Scaled budgets : fixed={scaled_fixed}, adaptive={scaled_adapt}")
+    print("-" * 92)
+    for label, sub in (("BASE  ", result["dev_probe_base"]), ("SCALED", result["dev_probe_scaled"])):
+        for p in E1_POLICIES:
+            s = sub[p]
+            print(
+                f"  [{label}] {p}: CER={s['cer']:.4f} | MEC={s['mec']:.4f} | "
+                f"EOR={s['eor']} | InTok={s['in_tok']:.1f} | overflow={s['overflow']}"
+            )
+    print("=" * 92)
+    return result
+
+
+def run_generation_suite(
+    items: Sequence[AnnotatedGoldenQAItem],
+    pools: dict[str, Any],
+    policies: Sequence[BudgetPolicyName],
+    *,
+    engine: Any,
+    tokenizer: Any,
+    out_dir: Path,
+    fixed_context_tokens: int = 460,
+    adaptive_budgets: dict[str, int] | None = None,
+    max_articles: int = 3,
+    max_input_tokens: int = 4096,
+    max_new_tokens: int = 512,
+    warmup_calls: int = 2,
+    interleave: bool = True,
+    metadata_extra: dict[str, Any] | None = None,
+    progress_every: int = 10,
+) -> dict[str, Any]:
+    """Run fixed single-stream (C=1) LLM generation for B0/B1/B2 over identical frozen pools with resume."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    adapt = adaptive_budgets or {"easy": 270, "medium": 380, "hard": 480}
+
+    meta = {
+        "git_commit": get_git_commit(),
+        "policies": list(policies),
+        "n_questions": len(items),
+        "fixed_context_tokens": fixed_context_tokens,
+        "adaptive_budgets": adapt,
+        "max_articles": max_articles,
+        "max_input_tokens": max_input_tokens,
+        "max_new_tokens": max_new_tokens,
+        "interleave": interleave,
+        "model_name": getattr(getattr(engine, "config", None), "model_name", ""),
+        **(metadata_extra or {}),
+    }
+    (out_dir / "run_metadata.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    budgeters: dict[str, LegalContextBudgeter] = {}
+    done_by_policy: dict[str, dict[str, dict[str, Any]]] = {}
+    for pol in policies:
+        cfg = build_policy_config(
+            pol,
+            fixed_context_tokens=fixed_context_tokens,
+            adaptive_budgets=adapt,
+            max_articles=max_articles,
+            model_max_input_tokens=max_input_tokens,
+        )
+        budgeters[pol] = LegalContextBudgeter(
+            cfg,
+            tokenizer=tokenizer,
+            model_max_input_tokens=max_input_tokens,
+        )
+        done_by_policy[pol] = read_jsonl_map(out_dir / f"{pol}.jsonl")
+
+    pending_total = sum(1 for it in items for pol in policies if it.id not in done_by_policy[pol])
+    if pending_total > 0 and warmup_calls > 0:
+        logger.info("Running %d GPU warmup generation call(s) before timed benchmark...", warmup_calls)
+        for _ in range(warmup_calls):
+            engine.generate(
+                "[CĂN CỨ PHÁP LÝ]\nĐiều 1. Quy định chung.\n\n[CÂU HỎI PHÁP LÝ]\nTóm tắt ngắn.",
+                system_prompt=DEFAULT_LEGAL_SYSTEM_PROMPT,
+                max_new_tokens=16,
+            )
+
+    t0 = time.perf_counter()
+    generated_now = 0
+
+    def _run_one(item: AnnotatedGoldenQAItem, pol: BudgetPolicyName) -> None:
+        nonlocal generated_now
+        if item.id in done_by_policy[pol]:
+            return
+        cands, budgeter_kb_by_id, _ = unpack_pool_entry(pools[item.id])
+
+        sel = budgeters[pol].select_context(
+            item.question,
+            cands,
+            kb_by_id=budgeter_kb_by_id,
+            system_prompt=DEFAULT_LEGAL_SYSTEM_PROMPT,
+            model_max_input_tokens=max_input_tokens,
+        )
+        gen_res = engine.generate(
+            sel.prompt_text,
+            system_prompt=DEFAULT_LEGAL_SYSTEM_PROMPT,
+            max_new_tokens=max_new_tokens,
+        )
+        oom = bool(getattr(gen_res, "oom_occurred", False))
+        pre_trunc = int(
+            getattr(gen_res, "input_tokens_pre_truncation", 0)
+            or sel.total_prompt_tokens_est
+            or gen_res.prompt_tokens
+        )
+        was_trunc = bool(getattr(gen_res, "was_truncated", False) or sel.was_truncated or pre_trunc > max_input_tokens)
+        finish_reason = str(gen_res.finish_reason) if oom else str(gen_res.finish_reason or "stop")
+        row = {
+            "qid": item.id,
+            "policy_name": pol,
+            "model_answer": gen_res.answer,
+            "prompt_text": sel.prompt_text,
+            "input_tokens_total": int(gen_res.prompt_tokens),
+            "input_tokens_pre_truncation": pre_trunc,
+            "context_tokens": int(sel.used_context_tokens),
+            "was_truncated": was_trunc,
+            "finish_reason": finish_reason,
+            "ttft_ms": None if oom else float(gen_res.ttft_ms),
+            "decode_time_ms": float(gen_res.decode_time_ms),
+            "total_generation_ms": float(gen_res.total_generation_ms),
+            "tokens_per_sec": float(gen_res.tokens_per_sec),
+            "completion_tokens": int(gen_res.completion_tokens),
+            "vram_peak_mb": float(gen_res.peak_vram_mb),
+            "oom_occurred": oom,
+            "prompt_build_ms": float(sel.selection_ms),
+            "selected_chunk_ids": list(sel.selected_chunk_ids),
+            "budget_tokens": int(sel.budget_tokens),
+            "predicted_difficulty": sel.difficulty_estimate.predicted_difficulty if sel.difficulty_estimate else None,
+            "overflow_policy_action": sel.overflow_policy_action,
+            "model_name": str(gen_res.model_name or meta["model_name"]),
+        }
+        append_jsonl(out_dir / f"{pol}.jsonl", row)
+        done_by_policy[pol][item.id] = row
+        generated_now += 1
+
+    if interleave:
+        pol_list = list(policies)
+        n_pol = len(pol_list)
+        for q_idx, item in enumerate(items):
+            rot = q_idx % n_pol
+            ordered_pols = pol_list[rot:] + pol_list[:rot]
+            for pol in ordered_pols:
+                _run_one(item, pol)
+            if (q_idx + 1) % progress_every == 0 or (q_idx + 1) == len(items):
+                elapsed = time.perf_counter() - t0
+                print(
+                    f"[generate] q={q_idx + 1}/{len(items)} | new_runs={generated_now}/{pending_total} | elapsed={elapsed:.1f}s",
+                    flush=True,
+                )
+    else:
+        for pol in policies:
+            for q_idx, item in enumerate(items):
+                _run_one(item, pol)
+                if (q_idx + 1) % progress_every == 0 or (q_idx + 1) == len(items):
+                    elapsed = time.perf_counter() - t0
+                    print(
+                        f"[generate:{pol}] q={q_idx + 1}/{len(items)} | new_runs={generated_now}/{pending_total} | elapsed={elapsed:.1f}s",
+                        flush=True,
+                    )
+
+    summary = {
+        "out_dir": str(out_dir),
+        "generated_now": generated_now,
+        "counts_by_policy": {pol: len(done_by_policy[pol]) for pol in policies},
+    }
+    print(f"[generate] COMPLETE: {json.dumps(summary, ensure_ascii=False)}", flush=True)
+    return summary
+
+
+def run_blind_judge_suite(
+    items: Sequence[AnnotatedGoldenQAItem],
+    predictions_dir: Path,
+    out_dir: Path,
+    policies: Sequence[BudgetPolicyName],
+    *,
+    judge_backend: BaseJudgeBackend,
+    seed: int = 42,
+    sleep_s: float = 0.0,
+    progress_every: int = 20,
+) -> dict[str, Any]:
+    """Run policy-blind, shuffled claim-level judging over generated JSONLs with automatic resume."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    meta_src = predictions_dir / "run_metadata.json"
+    if meta_src.exists() and (out_dir / "run_metadata.json") != meta_src:
+        (out_dir / "run_metadata.json").write_text(meta_src.read_text(encoding="utf-8"), encoding="utf-8")
+
+    item_by_id = {it.id: it for it in items}
+    raw_by_policy = {pol: read_jsonl_map(predictions_dir / f"{pol}.jsonl") for pol in policies}
+    judged_by_policy = {pol: read_jsonl_map(out_dir / f"{pol}.jsonl") for pol in policies}
+
+    tasks: list[tuple[BudgetPolicyName, str]] = []
+    for pol in policies:
+        for it in items:
+            if it.id in judged_by_policy[pol] and judged_by_policy[pol][it.id].get("judge_eval"):
+                continue
+            if it.id not in raw_by_policy[pol]:
+                raise KeyError(f"Missing generated prediction for policy={pol}, qid={it.id} in {predictions_dir}")
+            tasks.append((pol, it.id))
+
+    rng = random.Random(seed)
+    rng.shuffle(tasks)
+
+    t0 = time.perf_counter()
+    total_tasks = len(tasks)
+    if total_tasks == 0:
+        print(f"[judge] All {len(items) * len(policies)} predictions already judged in {out_dir}", flush=True)
+
+    for idx, (pol, qid) in enumerate(tasks, start=1):
+        pred = dict(raw_by_policy[pol][qid])
+        qa_item = item_by_id[qid]
+        judge_eval = judge_backend.evaluate(
+            qa_item,
+            prompt_text=str(pred.get("prompt_text") or ""),
+            model_answer=str(pred.get("model_answer") or pred.get("answer") or ""),
+        )
+        pred["judge_eval"] = judge_eval.model_dump()
+        append_jsonl(out_dir / f"{pol}.jsonl", pred)
+        judged_by_policy[pol][qid] = pred
+
+        if sleep_s > 0.0 and idx < total_tasks:
+            time.sleep(sleep_s)
+        if idx % progress_every == 0 or idx == total_tasks:
+            elapsed = time.perf_counter() - t0
+            print(
+                f"[judge:{judge_backend.judge_id}] {idx}/{total_tasks} judged | elapsed={elapsed:.1f}s",
+                flush=True,
+            )
+
+    summary = {
+        "out_dir": str(out_dir),
+        "judge_id": judge_backend.judge_id,
+        "newly_judged": total_tasks,
+        "counts_by_policy": {pol: len(judged_by_policy[pol]) for pol in policies},
+    }
+    print(f"[judge] COMPLETE: {json.dumps(summary, ensure_ascii=False)}", flush=True)
+    return summary
+
+
+def run_finalize_evaluation(
+    items: Sequence[AnnotatedGoldenQAItem],
+    pools_json: Path,
+    predictions_dir: Path,
+    out_json: Path,
+    *,
+    tokenizer: Any,
+    policies: Sequence[BudgetPolicyName] = E1_POLICIES,
+    fixed_context_tokens: int | None = None,
+    adaptive_budgets: dict[str, int] | None = None,
+    max_articles: int | None = None,
+    max_input_tokens: int | None = None,
+    n_resamples: int = 1000,
+    strict_final: bool = True,
+) -> dict[str, Any]:
+    """Run final `--strict-final` statistical evaluation & RQ3 non-inferiority on judged predictions."""
+    meta_path = predictions_dir / "run_metadata.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+
+    eff_fixed = fixed_context_tokens if fixed_context_tokens is not None else int(meta.get("fixed_context_tokens", 460))
+    eff_adapt = adaptive_budgets or meta.get("adaptive_budgets") or {"easy": 270, "medium": 380, "hard": 480}
+    eff_max_art = max_articles if max_articles is not None else int(meta.get("max_articles", 3))
+    eff_hard_cap = max_input_tokens if max_input_tokens is not None else int(meta.get("max_input_tokens", 4096))
+
+    pools = load_frozen_pools(pools_json, items)
+    report = evaluate_policy_suite(
+        items,
+        list(policies),
+        pools=pools,
+        fixed_context_tokens=eff_fixed,
+        adaptive_budgets=eff_adapt,
+        predictions_dir=predictions_dir,
+        tokenizer=tokenizer,
+        max_articles=eff_max_art,
+        max_input_tokens=eff_hard_cap,
+        n_resamples=n_resamples,
+    )
+    if strict_final and not report["benchmark_readiness"]["is_final_benchmark"]:
+        missing = ", ".join(report["benchmark_readiness"]["missing_for_final_benchmark"])
+        raise RuntimeError(f"--strict-final failed: missing prerequisites: {missing}")
+
+    print_summary_table(report)
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_json.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[finalize] Saved final report to {out_json}", flush=True)
+    return report

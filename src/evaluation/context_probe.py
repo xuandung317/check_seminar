@@ -5,6 +5,8 @@ import re
 import unicodedata
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Sequence
 
+from src.context_budgeting.formatter import DEFAULT_LEGAL_SYSTEM_PROMPT, format_chat_prompt
+from src.context_budgeting.schemas import article_key
 from src.evaluation.schemas import (
     AnnotatedGoldenQAItem,
     ChunkMatchDetail,
@@ -15,16 +17,6 @@ from src.kb.schemas import KBChunk
 if TYPE_CHECKING:
     from src.generation.prompt_templates import LegalPromptBuilder
     from src.retrieval.schemas import RetrievedArticle
-
-# Mirrors src.generation.prompt_templates.LEGAL_SYSTEM_PROMPT without pulling torch/transformers/pyvi at import time.
-DEFAULT_LEGAL_SYSTEM_PROMPT = (
-    "Bạn là chuyên gia tư vấn pháp luật Việt Nam. Nhiệm vụ của bạn là trả lời câu hỏi "
-    "của người dùng DỰA TRÊN DUY NHẤT thông tin trong phần [CĂN CỨ PHÁP LÝ] được cung cấp.\n"
-    "Quy tắc bắt buộc:\n"
-    "1. Chỉ sử dụng thông tin có trong [CĂN CỨ PHÁP LÝ], tuyệt đối không tự suy diễn hoặc bịa đặt.\n"
-    "2. Trích dẫn chính xác mã văn bản và điều luật theo định dạng: [Văn bản: <law_id>, Điều <article_id>].\n"
-    "3. Trình bày câu trả lời rõ ràng gồm: (1) Kết luận, (2) Căn cứ pháp lý, (3) Phân tích chi tiết."
-)
 
 # Matches LegalPromptBuilder headers:
 #   --- TÀI LIỆU #1 [Văn bản: 47/2011/tt-bca | Điều 7 | Năm: 2011] ---
@@ -124,7 +116,7 @@ def check_chunk_intact(
     if not target:
         return True, True, 1.0
 
-    key = (chunk.law_id.strip().lower(), str(chunk.article_id).strip().lower())
+    key = article_key(chunk)
     if scoped_blocks:
         candidate_texts = scoped_blocks.get(key, [])
         if not candidate_texts:
@@ -144,21 +136,8 @@ def check_chunk_intact(
 
 
 def format_chat_input(prompt_text: str, tokenizer: Any = None, system_prompt: str = DEFAULT_LEGAL_SYSTEM_PROMPT) -> str:
-    """Mirror `BaselineHFEngine._build_chat_inputs` so token accounting matches inference exactly."""
-    messages = [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": prompt_text},
-    ]
-    if tokenizer is not None and hasattr(tokenizer, "apply_chat_template"):
-        try:
-            return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-        except Exception:
-            pass
-    return (
-        f"<|im_start|>system\n{system_prompt}<|im_end|>\n"
-        f"<|im_start|>user\n{prompt_text}<|im_end|>\n"
-        f"<|im_start|>assistant\n"
-    )
+    """Delegate to `format_chat_prompt` so token accounting matches budgeting and inference."""
+    return format_chat_prompt(prompt_text, tokenizer=tokenizer, system_prompt=system_prompt)
 
 
 def apply_tokenizer_truncation(

@@ -3,13 +3,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from src.context_budgeting.schemas import BudgetPolicyName, QueryDifficulty
 
 
 class ContextBudgetConfig(BaseModel):
     """Tham số thống nhất cho 3 chính sách chọn ngữ cảnh B0, B1 và B2."""
+
+    model_config = ConfigDict(extra="forbid")
 
     policy_name: BudgetPolicyName = "B2"
     hierarchy_grouping: bool = True   # Gom chunk theo thứ bậc Luật -> Điều -> Khoản -> Điểm

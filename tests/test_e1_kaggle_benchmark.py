@@ -265,8 +265,6 @@ def test_full_e1_kaggle_pipeline_end_to_end_strict_final_and_resume(tmp_path: Pa
                 total_generation_ms=round(250.0 + 0.1 * p_tok, 2),
                 tokens_per_sec=40.0,
                 prompt_tokens=p_tok,
-                input_tokens_pre_truncation=p_tok,
-                was_truncated=False,
                 completion_tokens=24,
                 finish_reason="stop",
                 peak_vram_mb=14500.0,

@@ -1,4 +1,4 @@
-"""Đếm token và định dạng ngữ cảnh/prompt pháp lý chuẩn cho `context_probe`."""
+"""Đếm token, nạp tokenizer local-first và định dạng ngữ cảnh/prompt pháp lý chuẩn."""
 from __future__ import annotations
 
 from typing import Any, Callable, Sequence
@@ -16,6 +16,19 @@ DEFAULT_LEGAL_SYSTEM_PROMPT = (
     "2. Trích dẫn chính xác mã văn bản và điều luật theo định dạng: [Văn bản: <law_id>, Điều <article_id>].\n"
     "3. Trình bày câu trả lời rõ ràng gồm: (1) Kết luận, (2) Căn cứ pháp lý, (3) Phân tích chi tiết."
 )
+
+
+def load_hf_tokenizer(model_id: str) -> Any:
+    """Nạp HF `AutoTokenizer` ưu tiên cache cục bộ; chỉ tải mạng khi lỗi `OSError`."""
+    from transformers import AutoTokenizer
+
+    try:
+        tok = AutoTokenizer.from_pretrained(model_id, local_files_only=True)
+    except OSError:
+        tok = AutoTokenizer.from_pretrained(model_id)
+    if getattr(tok, "pad_token", None) is None and getattr(tok, "eos_token", None) is not None:
+        tok.pad_token = tok.eos_token
+    return tok
 
 
 def _extract_token_count_from_encoding(enc: Any) -> int:
@@ -57,7 +70,7 @@ def format_chat_prompt(
     if tokenizer is not None and hasattr(tokenizer, "apply_chat_template"):
         try:
             return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-        except Exception:
+        except (ValueError, TypeError, AttributeError):
             pass
     return (
         f"<|im_start|>system\n{system_prompt}<|im_end|>\n"

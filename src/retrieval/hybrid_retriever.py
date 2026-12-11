@@ -1,15 +1,12 @@
-from collections import OrderedDict
-import threading
 import time
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional
 from qdrant_client import QdrantClient
 from qdrant_client.http import models
 
 from src.ingestion.config import IngestionConfig
 from src.ingestion.embedder import HybridEmbedder
-from src.kb.schemas import KBChunk
 from src.retrieval.config import RetrievalConfig
-from src.retrieval.schemas import RetrievedArticle, RetrievedChunk
+from src.retrieval.schemas import RetrievedChunk
 
 
 class RetrievalError(RuntimeError):
@@ -20,35 +17,12 @@ class HybridRetriever:
     """Connects to Qdrant and performs Hybrid Search (Dense + Sparse RRF)."""
 
     def __init__(self, config: RetrievalConfig, ing_cfg: IngestionConfig,
-                 embedder: Optional[HybridEmbedder] = None,
-                 max_cached_articles: int = 512):
+                 embedder: Optional[HybridEmbedder] = None):
         """`ing_cfg` là cấu hình index (collection, model mã hoá, Qdrant) để câu hỏi mã hoá đúng như lúc nạp."""
         self.config = config
         self.ing_cfg = ing_cfg
         self.client = self._init_client()
         self.embedder = embedder or HybridEmbedder(ing_cfg)
-        self._max_cached_articles = max(0, int(max_cached_articles))
-        self._article_cache: "OrderedDict[Tuple[str, str, str], Dict[str, KBChunk]]" = OrderedDict()
-        self._cache_lock = threading.Lock()
-        self._cache_hits = 0
-        self._cache_misses = 0
-
-    def clear_article_cache(self) -> None:
-        """Xóa toàn bộ bộ đệm chunk theo Điều và đặt lại bộ đếm hit/miss."""
-        with self._cache_lock:
-            self._article_cache.clear()
-            self._cache_hits = 0
-            self._cache_misses = 0
-
-    def article_cache_stats(self) -> Dict[str, int]:
-        """Thống kê bộ đệm parent lookup theo `(collection, law_id, article_id)`."""
-        with self._cache_lock:
-            return {
-                "size": len(self._article_cache),
-                "max_size": self._max_cached_articles,
-                "hits": self._cache_hits,
-                "misses": self._cache_misses,
-            }
 
     def _init_client(self) -> QdrantClient:
         """Initialize Qdrant client based on configuration."""
@@ -100,81 +74,6 @@ class HybridRetriever:
         # 4. Parse points into RetrievedChunk (outside the try: bad payloads keep their own error type)
         return [RetrievedChunk.model_validate({**(pt.payload or {}), "score": float(pt.score)})
                 for pt in response.points]
-
-    def fetch_article_chunks(self, articles: Sequence[RetrievedArticle]) -> Dict[str, KBChunk]:
-        """Lấy toàn bộ chunk (kể cả chunk cha và ngoại lệ) của các Điều đã truy xuất từ Qdrant có LRU cache."""
-        if not articles or not hasattr(self.client, "scroll"):
-            return {}
-
-        collection_name = self.ing_cfg.collection_name
-        out: Dict[str, KBChunk] = {}
-        seen_norm: set[Tuple[str, str, str]] = set()
-        missing_articles: List[Tuple[Tuple[str, str, str], str, str]] = []
-
-        for art in articles:
-            raw_law = art.law_id
-            raw_art = str(art.article_id)
-            cache_key = (collection_name, raw_law.strip().lower(), raw_art.strip().lower())
-            if cache_key in seen_norm:
-                continue
-            seen_norm.add(cache_key)
-
-            if self._max_cached_articles > 0:
-                with self._cache_lock:
-                    cached = self._article_cache.get(cache_key)
-                    if cached is not None:
-                        self._article_cache.move_to_end(cache_key)
-                        self._cache_hits += 1
-                        out.update(cached)
-                        continue
-                    self._cache_misses += 1
-
-            missing_articles.append((cache_key, raw_law, raw_art))
-
-        if not missing_articles:
-            return out
-
-        article_filters: List[models.Filter] = [
-            models.Filter(
-                must=[
-                    models.FieldCondition(key="law_id", match=models.MatchValue(value=raw_law)),
-                    models.FieldCondition(key="article_id", match=models.MatchValue(value=raw_art)),
-                ]
-            )
-            for _, raw_law, raw_art in missing_articles
-        ]
-        fetched_by_key: Dict[Tuple[str, str, str], Dict[str, KBChunk]] = {ck: {} for ck, _, _ in missing_articles}
-        offset: Any = None
-        scroll_filter = models.Filter(should=article_filters)
-        try:
-            while True:
-                points, offset = self.client.scroll(
-                    collection_name=collection_name,
-                    scroll_filter=scroll_filter,
-                    limit=256,
-                    offset=offset,
-                    with_payload=True,
-                    with_vectors=False,
-                )
-                for pt in points:
-                    chunk = KBChunk.model_validate(pt.payload or {})
-                    out[chunk.chunk_id] = chunk
-                    ck = (collection_name, chunk.law_id.strip().lower(), str(chunk.article_id).strip().lower())
-                    fetched_by_key.setdefault(ck, {})[chunk.chunk_id] = chunk
-                if offset is None:
-                    break
-        except Exception as e:
-            raise RetrievalError(f"Qdrant scroll failed (collection={collection_name}): {e}") from e
-
-        if self._max_cached_articles > 0:
-            with self._cache_lock:
-                for ck, chunk_map in fetched_by_key.items():
-                    self._article_cache[ck] = chunk_map
-                    self._article_cache.move_to_end(ck)
-                while len(self._article_cache) > self._max_cached_articles:
-                    self._article_cache.popitem(last=False)
-
-        return out
 
     def _query_args(self, dense_query: List[float], sparse_vecs: Optional[List[Dict[str, Any]]],
                     qdrant_filter: Optional[models.Filter], top_k: int) -> Dict[str, Any]:

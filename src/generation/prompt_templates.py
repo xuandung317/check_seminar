@@ -1,12 +1,8 @@
 import json
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 from src.retrieval.schemas import RetrievedArticle
-
-if TYPE_CHECKING:
-    from src.context_budgeting import ContextSelectionResult, LegalContextBudgeter
-    from src.kb.schemas import KBChunk
 
 logger = logging.getLogger(__name__)
 
@@ -31,12 +27,10 @@ class LegalPromptBuilder:
         corpus_json_path: Optional[str] = None,
         expand_full_article: bool = False,
         max_context_chars_per_article: int = 1800,
-        context_budgeter: Optional["LegalContextBudgeter"] = None,
     ):
         self.corpus_json_path = Path(corpus_json_path) if corpus_json_path else DEFAULT_CORPUS_JSON
         self.expand_full_article = expand_full_article
         self.max_context_chars_per_article = max_context_chars_per_article
-        self.context_budgeter = context_budgeter
         self._article_lookup: Optional[Dict[Tuple[str, str], str]] = None
 
     def _ensure_corpus_loaded(self):
@@ -106,43 +100,8 @@ class LegalPromptBuilder:
 
         return "\n\n".join(blocks)
 
-    def build_prompt_with_selection(
-        self,
-        query: str,
-        articles: List[RetrievedArticle],
-        kb_by_id: Optional[Dict[str, "KBChunk"]] = None,
-        system_prompt: Optional[str] = None,
-        model_max_input_tokens: Optional[int] = None,
-    ) -> Optional["ContextSelectionResult"]:
-        """Run attached `LegalContextBudgeter` when configured; return None under legacy mode."""
-        if self.context_budgeter is None:
-            return None
-        return self.context_budgeter.select_context(
-            query,
-            articles,
-            kb_by_id=kb_by_id,
-            system_prompt=system_prompt if system_prompt is not None else LEGAL_SYSTEM_PROMPT,
-            model_max_input_tokens=model_max_input_tokens,
-        )
-
-    def build_prompt(
-        self,
-        query: str,
-        articles: List[RetrievedArticle],
-        kb_by_id: Optional[Dict[str, "KBChunk"]] = None,
-        system_prompt: Optional[str] = None,
-        model_max_input_tokens: Optional[int] = None,
-    ) -> str:
+    def build_prompt(self, query: str, articles: List[RetrievedArticle]) -> str:
         """Build final user prompt with context and query."""
-        selection = self.build_prompt_with_selection(
-            query,
-            articles,
-            kb_by_id=kb_by_id,
-            system_prompt=system_prompt,
-            model_max_input_tokens=model_max_input_tokens,
-        )
-        if selection is not None:
-            return selection.prompt_text
         context_str = self.format_context(articles)
         return (
             f"[CĂN CỨ PHÁP LÝ]\n"

@@ -51,3 +51,5 @@ CLAUDE.md
 .claude/worktrees/
 brief.md
 docs/bug-log.md
+frozen_pools_*.json
+*.checkpoint.jsonl
