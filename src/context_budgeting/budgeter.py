@@ -1,6 +1,7 @@
 """Bộ điều phối chọn lọc và đóng gói ngữ cảnh theo ngân sách token cho 3 chính sách B0, B1 và B2."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 import logging
 import time
 from typing import Any, Callable, Sequence
@@ -27,6 +28,103 @@ from src.kb.schemas import KBChunk
 from src.retrieval.schemas import RetrievedArticle, RetrievedChunk
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class FittedContext:
+    outcome: PackingOutcome
+    context: str
+    articles: list[RetrievedArticle]
+    prompt: str
+    used_tokens: int
+    total_tokens: int
+    effective_budget: int
+    was_hard_capped: bool
+
+
+def fit_packed_context(
+    query: str,
+    pack: Callable[[int, int | None], PackingOutcome],
+    *,
+    budget: int,
+    context_cap: int | None,
+    hard_cap: int | None,
+    was_hard_capped: bool,
+    hierarchy_grouping: bool,
+    score_map: dict[str, float],
+    count_text: Callable[[str], int],
+    count_chat: Callable[[str], int],
+) -> FittedContext:
+    """Pack and, when necessary, repack or discard evidence to fit the full prompt."""
+    outcome = pack(budget, context_cap)
+
+    def render(current: PackingOutcome) -> tuple[str, list[RetrievedArticle], str, int, int]:
+        context, articles = render_context_blocks(
+            current.selected_chunks, hierarchy_grouping=hierarchy_grouping, score_map=score_map
+        )
+        prompt = build_user_prompt(query, context)
+        return context, articles, prompt, count_text(context), count_chat(prompt)
+
+    context, articles, prompt, used, total = render(outcome)
+    if hard_cap is not None and total > hard_cap:
+        was_hard_capped = True
+        tight_cap = max(0, used - (total - hard_cap) - 2)
+        alternative = pack(min(budget, tight_cap), tight_cap)
+        alt_context, alt_articles, alt_prompt, alt_used, alt_total = render(alternative)
+        if alt_total < total:
+            outcome = alternative
+            context, articles, prompt, used, total = alt_context, alt_articles, alt_prompt, alt_used, alt_total
+            budget = min(budget, tight_cap)
+            if outcome.overflow_policy_action is None:
+                outcome.overflow_policy_action = "hard_cap_repacked"
+
+    if hard_cap is not None and total > hard_cap:
+        outcome = PackingOutcome(overflow_policy_action="hard_cap_skipped")
+        context, articles, prompt, used, total = render(outcome)
+        if total > hard_cap:
+            raise ValueError("Model input limit is too small for the system prompt and question")
+    if outcome.overflow_policy_action == "hard_cap_skipped":
+        was_hard_capped = True
+    return FittedContext(outcome, context, articles, prompt, used, total, budget, was_hard_capped)
+
+
+def empty_context_selection(
+    query: str,
+    *,
+    policy_name: str,
+    budget: int,
+    context_cap: int | None,
+    hard_cap: int | None,
+    tokenizer_mode: str,
+    count_text: Callable[[str], int],
+    count_chat: Callable[[str], int],
+    started_at: float,
+) -> ContextSelectionResult:
+    """Build the result for a query with no retrieval candidates."""
+    used = count_text(EMPTY_CONTEXT_TEXT)
+    effective_budget = min(budget, context_cap) if context_cap is not None else budget
+    prompt = build_user_prompt(query, EMPTY_CONTEXT_TEXT)
+    total = count_chat(prompt)
+    if hard_cap is not None and total > hard_cap:
+        raise ValueError("Model input limit is too small for the system prompt and question")
+    overflow = max(0, used - budget)
+    return ContextSelectionResult(
+        policy_name=policy_name,
+        budget_tokens=budget,
+        effective_context_budget=effective_budget,
+        model_max_input_tokens=hard_cap,
+        used_context_tokens=used,
+        total_prompt_tokens_est=total,
+        is_overflow=overflow > 0,
+        overflow_tokens=overflow,
+        overflow_reason="empty_context_exceeds_budget" if overflow else None,
+        was_hard_capped=context_cap is not None and effective_budget < budget,
+        was_truncated=False,
+        tokenizer_mode=tokenizer_mode,
+        context_str=EMPTY_CONTEXT_TEXT,
+        prompt_text=prompt,
+        selection_ms=round((time.perf_counter() - started_at) * 1000.0, 2),
+    )
 
 
 class LegalContextBudgeter:
@@ -95,33 +193,6 @@ class LegalContextBudgeter:
         d = est.predicted_difficulty
         return est.token_budget, self.config.adaptive_max_articles[d], self.config.adaptive_min_score_ratio[d], est
 
-    def _pack_once(
-        self,
-        *,
-        query: str,
-        ranked_pool: Sequence[KBChunk],
-        chunk_lookup: dict[str, KBChunk],
-        score_map: dict[str, float],
-        raw_ret_map: dict[str, float],
-        budget: int,
-        max_articles: int,
-        anchor_floor: float,
-        hard_cap_context_tokens: int | None,
-    ) -> PackingOutcome:
-        return pack_chunks_within_budget(
-            ranked_pool,
-            chunk_lookup,
-            score_map,
-            raw_ret_map,
-            budget=budget,
-            max_articles=max_articles,
-            anchor_floor=anchor_floor,
-            config=self.config,
-            token_counter=self._count_tokens,
-            query=query,
-            hard_cap_context_tokens=hard_cap_context_tokens,
-        )
-
     def select_context(
         self,
         query: str,
@@ -150,30 +221,11 @@ class LegalContextBudgeter:
         )
         flat = flatten_candidates(candidates, article_scores=article_scores)
         if not flat:
-            used_tokens = self._count_tokens(EMPTY_CONTEXT_TEXT)
-            budget = self.config.fixed_context_tokens
-            eff_budget = min(budget, hard_cap_context_tokens) if hard_cap_context_tokens is not None else budget
-            prompt_text = build_user_prompt(query, EMPTY_CONTEXT_TEXT)
-            total_prompt_tokens = self._count_chat_tokens(prompt_text, sys_prompt)
-            overflow = max(0, used_tokens - budget)
-            was_hard_capped = hard_cap_context_tokens is not None and eff_budget < budget
-            was_truncated = hard_cap is not None and total_prompt_tokens > hard_cap
-            return ContextSelectionResult(
-                policy_name=self.config.policy_name,
-                budget_tokens=budget,
-                effective_context_budget=eff_budget,
-                model_max_input_tokens=hard_cap,
-                used_context_tokens=used_tokens,
-                total_prompt_tokens_est=total_prompt_tokens,
-                is_overflow=overflow > 0,
-                overflow_tokens=overflow,
-                overflow_reason="empty_context_exceeds_budget" if overflow > 0 else None,
-                was_hard_capped=was_hard_capped,
-                was_truncated=was_truncated,
-                tokenizer_mode=tok_mode,
-                context_str=EMPTY_CONTEXT_TEXT,
-                prompt_text=prompt_text,
-                selection_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+            return empty_context_selection(
+                query, policy_name=self.config.policy_name, budget=self.config.fixed_context_tokens,
+                context_cap=hard_cap_context_tokens, hard_cap=hard_cap, tokenizer_mode=tok_mode,
+                count_text=self._count_tokens, count_chat=lambda prompt: self._count_chat_tokens(prompt, sys_prompt),
+                started_at=t0,
             )
 
         # 2. Dựng bảng tra cứu chunk, chấm điểm ưu tiên và chốt ngân sách theo độ khó
@@ -192,63 +244,23 @@ class LegalContextBudgeter:
         )
         ranked_pool = sorted(pool, key=lambda c: (score_map.get(c.chunk_id, 0.0), -c.order), reverse=True)
 
-        # 4. Đóng gói theo Hybrid Overflow Policy (cha-con nguyên vẹn -> span an toàn -> soft overflow có kiểm soát)
-        outcome = self._pack_once(
-            query=query,
-            ranked_pool=ranked_pool,
-            chunk_lookup=chunk_lookup,
-            score_map=score_map,
-            raw_ret_map=raw_ret_map,
-            budget=eff_budget,
-            max_articles=eff_max_articles,
-            anchor_floor=max_ret * eff_min_ratio,
-            hard_cap_context_tokens=hard_cap_context_tokens,
-        )
-
-        # 5. Render ngữ cảnh và kiểm tra tổng input sau chat template với Model Hard Cap
-        final_chunks = outcome.selected_chunks
-        final_ctx, final_articles = render_context_blocks(
-            final_chunks, hierarchy_grouping=self.config.hierarchy_grouping, score_map=score_map
-        )
-        prompt_text = build_user_prompt(query, final_ctx)
-        used_tokens = self._count_tokens(final_ctx)
-        total_prompt_tokens = self._count_chat_tokens(prompt_text, sys_prompt)
-
-        # Nếu tổng prompt sau chat template vẫn vượt giới hạn cứng của model, đóng gói lại theo hard cap thực tế
-        if hard_cap is not None and total_prompt_tokens > hard_cap:
-            was_hard_capped = True
-            excess = total_prompt_tokens - hard_cap
-            tight_ctx_cap = max(0, used_tokens - excess - 2)
-            outcome2 = self._pack_once(
-                query=query,
-                ranked_pool=ranked_pool,
-                chunk_lookup=chunk_lookup,
-                score_map=score_map,
-                raw_ret_map=raw_ret_map,
-                budget=min(eff_budget, tight_ctx_cap),
-                max_articles=eff_max_articles,
-                anchor_floor=max_ret * eff_min_ratio,
-                hard_cap_context_tokens=tight_ctx_cap,
+        def _pack(context_budget: int, context_cap: int | None) -> PackingOutcome:
+            return pack_chunks_within_budget(
+                ranked_pool, chunk_lookup, score_map, raw_ret_map,
+                budget=context_budget, max_articles=eff_max_articles,
+                anchor_floor=max_ret * eff_min_ratio, config=self.config,
+                token_counter=self._count_tokens, query=query, hard_cap_context_tokens=context_cap,
             )
-            final_chunks2 = outcome2.selected_chunks
-            final_ctx2, final_articles2 = render_context_blocks(
-                final_chunks2, hierarchy_grouping=self.config.hierarchy_grouping, score_map=score_map
-            )
-            prompt_text2 = build_user_prompt(query, final_ctx2)
-            total_prompt_tokens2 = self._count_chat_tokens(prompt_text2, sys_prompt)
-            if total_prompt_tokens2 < total_prompt_tokens:
-                outcome = outcome2
-                final_chunks = final_chunks2
-                final_ctx = final_ctx2
-                final_articles = final_articles2
-                prompt_text = prompt_text2
-                used_tokens = self._count_tokens(final_ctx)
-                total_prompt_tokens = total_prompt_tokens2
-                eff_budget = min(eff_budget, tight_ctx_cap)
-                if outcome.overflow_policy_action is None:
-                    outcome.overflow_policy_action = "hard_cap_repacked"
 
-        was_truncated = hard_cap is not None and total_prompt_tokens > hard_cap
+        fitted = fit_packed_context(
+            query, _pack, budget=eff_budget, context_cap=hard_cap_context_tokens,
+            hard_cap=hard_cap, was_hard_capped=was_hard_capped,
+            hierarchy_grouping=self.config.hierarchy_grouping, score_map=score_map,
+            count_text=self._count_tokens, count_chat=lambda prompt: self._count_chat_tokens(prompt, sys_prompt),
+        )
+        outcome = fitted.outcome
+        used_tokens = fitted.used_tokens
+        eff_budget = fitted.effective_budget
         overflow = max(0, used_tokens - budget)
         is_overflow = overflow > 0
         overflow_reason = (outcome.overflow_reason or "top1_unit_exceeds_budget") if is_overflow else None
@@ -262,35 +274,26 @@ class LegalContextBudgeter:
                 budget,
                 overflow,
             )
-        if was_truncated:
-            logger.warning(
-                "Tổng prompt sau chat template vượt model hard cap (%s): total=%d > max_input_tokens=%d",
-                self.config.policy_name,
-                total_prompt_tokens,
-                hard_cap,
-            )
-
         return ContextSelectionResult(
             policy_name=self.config.policy_name,
             budget_tokens=budget,
             effective_context_budget=eff_budget,
             model_max_input_tokens=hard_cap,
             used_context_tokens=used_tokens,
-            total_prompt_tokens_est=total_prompt_tokens,
+            total_prompt_tokens_est=fitted.total_tokens,
             is_overflow=is_overflow,
             overflow_tokens=overflow,
             overflow_reason=overflow_reason,
             overflow_policy_action=outcome.overflow_policy_action,
-            was_hard_capped=was_hard_capped,
-            was_truncated=was_truncated,
+            was_hard_capped=fitted.was_hard_capped,
             tokenizer_mode=tok_mode,
             selected_chunk_ids=outcome.selected_ids,
             span_extracted_chunk_ids=outcome.span_extracted_ids,
             evidence_spans=outcome.span_metas,
-            selected_chunks=final_chunks,
-            selected_articles=final_articles,
-            context_str=final_ctx,
-            prompt_text=prompt_text,
+            selected_chunks=outcome.selected_chunks,
+            selected_articles=fitted.articles,
+            context_str=fitted.context,
+            prompt_text=fitted.prompt,
             difficulty_estimate=diff_est,
             selection_ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )

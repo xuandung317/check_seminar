@@ -13,16 +13,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Protocol, Tuple
 
 from src.retrieval.config import BASE_DIR, load_retrieval_config, repo_path
+from src.legal_common import normalize_article_key as _key
 
 Article = Tuple[str, str]  # (law_id, article_id), đã strip + lowercase
 
 
 class Searcher(Protocol):
     def search(self, query: str, top_k: int) -> Any: ...
-
-
-def _key(law_id: Any, article_id: Any) -> Article:
-    return str(law_id).strip().lower(), str(article_id).strip().lower()
 
 
 def load_qa(path: Path) -> List[Dict[str, Any]]:

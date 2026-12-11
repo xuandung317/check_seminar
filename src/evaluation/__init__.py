@@ -1,4 +1,4 @@
-"""Evaluation schemas, citation parsing, kb_v3 context probing, blind judge, and E1 metrics."""
+"""Evaluation schemas, citation parsing, kb_v3 context probing, and E1 metrics."""
 from src.evaluation.citations import compute_citation_f1, extract_legal_citations
 from src.evaluation.context_probe import (
     apply_tokenizer_truncation,
@@ -6,7 +6,6 @@ from src.evaluation.context_probe import (
     evaluate_prompt_preservation,
     extract_context_section,
     parse_prompt_article_blocks,
-    probe_legal_prompt_builder,
 )
 from src.evaluation.e1_io import (
     E1_POLICIES,
@@ -15,27 +14,15 @@ from src.evaluation.e1_io import (
     load_qa_items,
     parse_golden_qa_context,
 )
-from src.evaluation.judge import (
-    BaseJudgeBackend,
-    CallableJudgeBackend,
-    GeminiJudgeBackend,
-    LocalHFJudgeBackend,
-    OpenAICompatibleJudgeBackend,
-    build_judge_prompt,
-    create_judge_backend,
-    parse_judge_response,
-)
 from src.evaluation.metrics import score_request, summarize_policy
 from src.evaluation.policy_eval import evaluate_policy_suite, print_summary_table
 from src.evaluation.schemas import (
     AnnotatedGoldenQAItem,
     ChunkMatchDetail,
-    ClaimVerdict,
     EvalRequestInput,
     EvalRequestMetrics,
     EvidenceSpec,
     ExpectedClaim,
-    JudgeEvaluation,
     LegalCitationRef,
     MetricCI,
     PairedDeltaResult,
@@ -56,21 +43,14 @@ from src.evaluation.stats import (
 
 __all__ = [
     "AnnotatedGoldenQAItem",
-    "BaseJudgeBackend",
-    "CallableJudgeBackend",
     "ChunkMatchDetail",
-    "ClaimVerdict",
     "E1_POLICIES",
     "EvalRequestInput",
     "EvalRequestMetrics",
     "EvidenceSpec",
     "ExpectedClaim",
-    "GeminiJudgeBackend",
-    "JudgeEvaluation",
     "LegalCitationRef",
-    "LocalHFJudgeBackend",
     "MetricCI",
-    "OpenAICompatibleJudgeBackend",
     "PairedDeltaResult",
     "PromptPreservationResult",
     "QATags",
@@ -78,12 +58,10 @@ __all__ = [
     "RelevantArticleRef",
     "apply_tokenizer_truncation",
     "bootstrap_ci",
-    "build_judge_prompt",
     "build_offline_bm25_pool",
     "check_chunk_intact",
     "compare_policies",
     "compute_citation_f1",
-    "create_judge_backend",
     "evaluate_policy_suite",
     "evaluate_prompt_preservation",
     "evaluate_rq3_non_inferiority",
@@ -96,10 +74,8 @@ __all__ = [
     "paired_bootstrap_ci",
     "paired_sign_flip_pvalue",
     "parse_golden_qa_context",
-    "parse_judge_response",
     "parse_prompt_article_blocks",
     "print_summary_table",
-    "probe_legal_prompt_builder",
     "score_request",
     "summarize_policy",
 ]

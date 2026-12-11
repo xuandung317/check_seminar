@@ -85,23 +85,17 @@ def flatten_candidates(
     """Chuẩn hóa đầu vào dạng Điều hoặc chunk phẳng, bảo toàn điểm Reranker cấp Điều khi có >= 2 Điều."""
     if not articles_or_chunks:
         return []
-    if not isinstance(articles_or_chunks[0], RetrievedArticle):
+    first = articles_or_chunks[0]
+    if not isinstance(first, RetrievedArticle) or len(articles_or_chunks) == 1:
+        chunks = first.evidence_chunks if isinstance(first, RetrievedArticle) else articles_or_chunks
         by_cid: dict[str, RetrievedChunk] = {}
-        for ch in articles_or_chunks:  # type: ignore[assignment]
+        for ch in chunks:  # type: ignore[assignment]
             prev = by_cid.get(ch.chunk_id)
             if prev is None or ch.score > prev.score:
                 by_cid[ch.chunk_id] = ch
         return sorted(by_cid.values(), key=lambda c: float(c.score), reverse=True)
 
     articles: Sequence[RetrievedArticle] = articles_or_chunks  # type: ignore[assignment]
-    if len(articles) <= 1:
-        by_cid = {}
-        for ch in articles[0].evidence_chunks:
-            prev = by_cid.get(ch.chunk_id)
-            if prev is None or ch.score > prev.score:
-                by_cid[ch.chunk_id] = ch
-        return sorted(by_cid.values(), key=lambda c: float(c.score), reverse=True)
-
     # Khi có nhiều Điều (pool retrieval thật có Reranker), kết hợp trọng số Điều từ Reranker
     # với điểm tương đối của chunk trong chính Điều đó để Điều nhiễu không nhảy lên trên Điều hạng #1.
     affinities = (

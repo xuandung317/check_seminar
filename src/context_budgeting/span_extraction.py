@@ -230,10 +230,8 @@ def extract_legal_span(
     exc_segs = [s for s in remaining if s.has_exception]
     if exc_segs:
         best_exc = exc_segs[0]
-        if _fits(chosen_idxs | {best_exc.index}):
-            chosen_idxs.add(best_exc.index)
-        elif not is_parent:
-            # Nếu không vừa ngân sách nhưng chỉ có 1 câu dẫn nhập, vẫn giữ ngoại lệ để không mất nghĩa pháp lý
+        # Với chunk con, giữ ngoại lệ ngay cả khi vượt ngân sách để không mất nghĩa pháp lý.
+        if _fits(chosen_idxs | {best_exc.index}) or not is_parent:
             chosen_idxs.add(best_exc.index)
 
     for seg in remaining:

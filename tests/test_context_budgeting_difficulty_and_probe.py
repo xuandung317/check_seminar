@@ -87,7 +87,8 @@ def test_frozen_pools_readiness_for_three_policies(tmp_path: Path) -> None:
     assert set(rep["summaries"]) == {"B0", "B1", "B2"}
     assert rep["benchmark_readiness"]["pool_source"] == "frozen_e0_pools"
     assert rep["benchmark_readiness"]["tokenizer_mode"] == "hf_tokenizer"
-    assert rep["benchmark_readiness"]["is_final_benchmark"] is False
+    assert rep["benchmark_readiness"]["mode"] == "real_e0_context_eval"
+    assert "is_final_benchmark" not in rep["benchmark_readiness"]
     assert rep["comparisons"]["RQ3_non_inferiority"]["proxy_only"] is True
 
 
@@ -105,7 +106,7 @@ def test_calibrated_difficulty_accuracy_on_full_dev() -> None:
     assert b2_diff["by_tag"]["depends_on_parent"]["predicted_distribution"]["easy"] == 0
     assert rep["budgeting_diagnostics"]["B1"]["parent_dropped_count"] == 0
     assert rep["budgeting_diagnostics"]["B2"]["parent_dropped_count"] == 0
-    assert rep["benchmark_readiness"]["is_final_benchmark"] is False
+    assert rep["benchmark_readiness"]["mode"] == "offline_context_probe"
     assert rep["comparisons"]["RQ3_non_inferiority"]["proxy_only"] is True
     assert rep["comparisons"]["RQ3_non_inferiority"]["passed"] is True
 

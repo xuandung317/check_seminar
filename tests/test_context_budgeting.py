@@ -359,7 +359,27 @@ def test_model_input_hard_cap_in_budgeter() -> None:
         "Quy định xử phạt giao thông?", [c1]
     )
     assert sel_tight.was_hard_capped is True
-    assert sel_tight.was_truncated is True
+    assert sel_tight.was_truncated is False
+    assert sel_tight.total_prompt_tokens_est <= 160
+
+
+def test_hard_cap_skips_oversized_atomic_unit_and_preserves_question() -> None:
+    from src.context_budgeting.formatter import build_user_prompt
+
+    question = "Xử phạt thế nào?"
+    oversized = make_chunk("l1::d5::k1", "1. " + "nội dung " * 300, 0.99, kind="clause", point_label=None)
+    smaller = make_chunk("l1::d5::k2", "2. Quy định ngắn.", 0.80, kind="clause", clause_no=2, point_label=None)
+    cap = count_chat_tokens(build_user_prompt(question, EMPTY_CONTEXT_TEXT)) + 50
+    budgeter = LegalContextBudgeter(build_policy_config("B0", fixed_context_tokens=1000), model_max_input_tokens=cap)
+    result = budgeter.select_context(question, [oversized, smaller])
+    assert oversized.chunk_id not in result.selected_chunk_ids
+    assert smaller.chunk_id in result.selected_chunk_ids
+    assert result.total_prompt_tokens_est <= cap
+    assert question in result.prompt_text
+    assert not result.was_truncated
+
+    with pytest.raises(ValueError, match="too small"):
+        LegalContextBudgeter(build_policy_config("B0"), model_max_input_tokens=1).select_context(question, [])
 
 
 def test_exception_guardrail_selects_top2_distinct_articles_and_penalty_regex() -> None:

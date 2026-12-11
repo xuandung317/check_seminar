@@ -9,7 +9,6 @@ from src.evaluation.citations import compute_citation_f1, extract_legal_citation
 from src.evaluation.context_probe import DEFAULT_LEGAL_SYSTEM_PROMPT, evaluate_prompt_preservation
 from src.evaluation.schemas import (
     AnnotatedGoldenQAItem,
-    ClaimVerdict,
     EvalRequestInput,
     EvalRequestMetrics,
     PromptPreservationResult,
@@ -24,6 +23,7 @@ from src.evaluation.stats import (
     paired_sign_flip_pvalue,
 )
 from src.kb.schemas import KBChunk
+from src.legal_common import normalize_article_key
 
 
 def _article_key_from_chunk_id(chunk_id: str, kb_by_id: dict[str, KBChunk]) -> tuple[str, str] | None:
@@ -32,7 +32,7 @@ def _article_key_from_chunk_id(chunk_id: str, kb_by_id: dict[str, KBChunk]) -> t
         return article_key(chunk)
     parts = chunk_id.split("::")
     if len(parts) >= 2 and parts[1].startswith("d"):
-        return parts[0].strip().lower(), parts[1][1:].strip().lower()
+        return normalize_article_key(parts[0], parts[1][1:])
     return None
 
 
@@ -63,57 +63,9 @@ def compute_candidate_article_recall(
     gold_articles = {article_key(a) for a in qa_item.relevant_articles}
     if not gold_articles:
         return None
-    cand_set = {(str(l).strip().lower(), str(a).strip().lower()) for l, a in candidate_articles}
+    cand_set = {normalize_article_key(l, a) for l, a in candidate_articles}
     return round(len(gold_articles & cand_set) / len(gold_articles), 4)
 
-
-def score_judge_evaluation(
-    qa_item: AnnotatedGoldenQAItem,
-    req_input: EvalRequestInput,
-) -> tuple[float | None, float | None, bool | None, bool | None, bool | None]:
-    """Compute Required Claim Coverage, Grounded Claim Coverage, Contradiction, Groundedness, and Strict Correctness."""
-    je = req_input.judge_eval
-    if je is None:
-        return None, None, None, None, None
-
-    verdicts = je.claim_verdicts
-    if not verdicts:
-        return 0.0, 0.0, je.contradiction, False, False
-
-    verdict_map = {v.claim_id: v for v in verdicts}
-    claim_by_id = {c.claim_id: c for c in qa_item.expected_claims}
-
-    def _is_effectively_grounded(v: ClaimVerdict) -> bool:
-        if v.grounded_in_prompt:
-            return True
-        claim = claim_by_id.get(v.claim_id)
-        return bool(claim is not None and claim.is_abstention)
-
-    if qa_item.expected_claims:
-        required_claims = [c for c in qa_item.expected_claims if c.is_required]
-        scoring_claims = required_claims if required_claims else qa_item.expected_claims
-        ordered = [verdict_map[c.claim_id] for c in scoring_claims if c.claim_id in verdict_map]
-        total_claims = len(scoring_claims)
-        covered_n = sum(1 for v in ordered if v.covered)
-        grounded_cov_n = sum(1 for v in ordered if v.covered and _is_effectively_grounded(v))
-        expected_ids = set(claim_by_id)
-        covered_items = [v for v in verdicts if v.claim_id in expected_ids and v.covered]
-    else:
-        total_claims = len(verdicts)
-        covered_n = sum(1 for v in verdicts if v.covered)
-        grounded_cov_n = sum(1 for v in verdicts if v.covered and v.grounded_in_prompt)
-        covered_items = [v for v in verdicts if v.covered]
-
-    coverage = round(covered_n / total_claims, 4) if total_claims > 0 else 0.0
-    grounded_coverage = round(grounded_cov_n / total_claims, 4) if total_claims > 0 else 0.0
-    grounded_all = bool(covered_items) and all(_is_effectively_grounded(v) for v in covered_items)
-    strict = (
-        (coverage == 1.0)
-        and (not je.contradiction)
-        and grounded_all
-        and je.scope_and_version_valid
-    )
-    return coverage, grounded_coverage, je.contradiction, grounded_all, strict
 
 
 def score_request(
@@ -148,8 +100,7 @@ def score_request(
 
     art_to_laws: dict[str, list[str]] = collections.defaultdict(list)
     for rel in qa_item.relevant_articles:
-        aid = str(rel.article_id).strip().lower()
-        lid = rel.law_id.strip().lower()
+        lid, aid = normalize_article_key(rel.law_id, rel.article_id)
         if lid not in art_to_laws[aid]:
             art_to_laws[aid].append(lid)
 
@@ -162,8 +113,6 @@ def score_request(
     gold_citations = qa_item.expected_citations
     art_p, art_r, art_f1 = compute_citation_f1(pred_citations, gold_citations, level="article")
     gran_p, gran_r, gran_f1 = compute_citation_f1(pred_citations, gold_citations, level="granular")
-
-    cov, gcov, contra, grounded_all, strict = score_judge_evaluation(qa_item, req_input)
 
     return EvalRequestMetrics(
         qid=qa_item.id,
@@ -190,11 +139,6 @@ def score_request(
         granular_citation_precision=gran_p,
         granular_citation_recall=gran_r,
         granular_citation_f1=gran_f1,
-        claim_coverage=cov,
-        grounded_claim_coverage=gcov,
-        contradiction=contra,
-        grounded_all_claims=grounded_all,
-        strict_grounded_answer_correctness=strict,
     )
 
 
@@ -225,28 +169,14 @@ def _summarize_subset(
     out["eor"] = round(sum(1 for r in exc_rows if r.exception_omission) / len(exc_rows), 4) if exc_rows else None
     out["n_exception"] = len(exc_rows)
 
-    parent_rows = [r.parent_scope_recall for r in rows if r.parent_scope_recall is not None]
-    out["parent_scope_recall"] = round(sum(parent_rows) / len(parent_rows), 4) if parent_rows else None
-
-    pool_rows = [r.pool_chunk_recall for r in rows if r.pool_chunk_recall is not None]
-    cand_rows = [r.candidate_article_recall for r in rows if r.candidate_article_recall is not None]
-    out["pool_chunk_recall"] = round(sum(pool_rows) / len(pool_rows), 4) if pool_rows else None
-    out["candidate_article_recall"] = round(sum(cand_rows) / len(cand_rows), 4) if cand_rows else None
-
-    ttft_rows = [r.ttft_ms for r in rows if r.ttft_ms is not None]
-    out["mean_ttft_ms"] = round(sum(ttft_rows) / len(ttft_rows), 2) if ttft_rows else None
-
-    judged = [r for r in rows if r.strict_grounded_answer_correctness is not None]
-    if judged:
-        out["strict_grounded_answer_correctness"] = bootstrap_ci(
-            [1.0 if r.strict_grounded_answer_correctness else 0.0 for r in judged], n_resamples, seed
-        ).model_dump()
-        out["grounded_claim_coverage"] = bootstrap_ci(
-            [float(r.grounded_claim_coverage or 0.0) for r in judged], n_resamples, seed
-        ).model_dump()
-    else:
-        out["strict_grounded_answer_correctness"] = None
-        out["grounded_claim_coverage"] = None
+    for output_name, field_name, digits in (
+        ("parent_scope_recall", "parent_scope_recall", 4),
+        ("pool_chunk_recall", "pool_chunk_recall", 4),
+        ("candidate_article_recall", "candidate_article_recall", 4),
+        ("mean_ttft_ms", "ttft_ms", 2),
+    ):
+        values = [value for row in rows if (value := getattr(row, field_name)) is not None]
+        out[output_name] = round(sum(values) / len(values), digits) if values else None
 
     if baseline_input_tokens and baseline_input_tokens > 0:
         mean_tok = out["input_tokens_total"]["mean"]
@@ -306,7 +236,6 @@ __all__ = [
     "mcnemar_exact_test",
     "paired_bootstrap_ci",
     "paired_sign_flip_pvalue",
-    "score_judge_evaluation",
     "score_request",
     "summarize_policy",
 ]

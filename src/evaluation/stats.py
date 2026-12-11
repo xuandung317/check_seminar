@@ -112,8 +112,6 @@ def compare_policies(
         ("context_tokens", False),
         ("article_citation_f1", False),
         ("granular_citation_f1", False),
-        ("strict_grounded_answer_correctness", True),
-        ("grounded_claim_coverage", False),
         ("ttft_ms", False),
     ]
     if confirmatory_metrics is not None:
@@ -165,7 +163,7 @@ def compare_policies(
 def evaluate_rq3_non_inferiority(
     rows_fixed: Sequence[EvalRequestMetrics],
     rows_adaptive: Sequence[EvalRequestMetrics],
-    quality_metric: str = "strict_grounded_answer_correctness",
+    quality_metric: str = "cer",
     delta_margin: float = 0.05,
     n_resamples: int = 1000,
     seed: int = 42,

@@ -1,8 +1,11 @@
-"""Pydantic schemas for Improvement 2 (Legal Structure-Aware Context Budgeting) metrics and QA datasets."""
+"""Golden QA and evaluation result models."""
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+
+from src.legal_common import normalize_article_key
+
 
 DifficultyLevel = Literal["easy", "medium", "hard"]
 DatasetSplit = Literal["dev", "test", "unassigned"]
@@ -40,12 +43,12 @@ class LegalCitationRef(BaseModel):
 
     def article_key(self) -> tuple[str, str]:
         """Normalized (law_id, article_id) tuple for article-level matching."""
-        return self.law_id.strip().lower(), str(self.article_id).strip().lower()
+        return normalize_article_key(self.law_id, self.article_id)
 
     def granular_key(self) -> tuple[str, str, int | None, str | None]:
         """Normalized (law_id, article_id, clause_no, point_label) tuple."""
         pt = self.point_label.strip().lower() if self.point_label is not None else None
-        return self.law_id.strip().lower(), str(self.article_id).strip().lower(), self.clause_no, pt
+        return (*self.article_key(), self.clause_no, pt)
 
 
 class QATags(BaseModel):
@@ -171,24 +174,6 @@ class PromptPreservationResult(BaseModel):
     details: list[ChunkMatchDetail] = Field(default_factory=list)
 
 
-class ClaimVerdict(BaseModel):
-    """Judge/human verdict for one ExpectedClaim."""
-
-    claim_id: str
-    covered: bool
-    grounded_in_prompt: bool
-
-
-class JudgeEvaluation(BaseModel):
-    """Structured evaluation output from human annotator or calibrated LLM judge."""
-
-    claim_verdicts: list[ClaimVerdict] = Field(default_factory=list)
-    contradiction: bool = False
-    scope_and_version_valid: bool = True
-    judge_id: str = "human_or_llm"
-    notes: Optional[str] = None
-
-
 class EvalRequestInput(BaseModel):
     """Complete per-request observation required to score all Improvement 2 metrics."""
 
@@ -206,7 +191,6 @@ class EvalRequestInput(BaseModel):
     ttft_ms: float | None = None
     candidate_chunk_ids: list[str] = Field(default_factory=list)
     candidate_articles: list[tuple[str, str]] = Field(default_factory=list)
-    judge_eval: JudgeEvaluation | None = None
 
 
 class EvalRequestMetrics(BaseModel):
@@ -244,14 +228,6 @@ class EvalRequestMetrics(BaseModel):
     granular_citation_precision: float
     granular_citation_recall: float
     granular_citation_f1: float
-
-    # Answer Quality (RQ2)
-    claim_coverage: float | None = None
-    grounded_claim_coverage: float | None = None
-    contradiction: bool | None = None
-    grounded_all_claims: bool | None = None
-    strict_grounded_answer_correctness: bool | None = None
-
 
 class MetricCI(BaseModel):
     """Mean and 95% bootstrap confidence interval."""

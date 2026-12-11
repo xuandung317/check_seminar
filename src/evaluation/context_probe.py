@@ -1,22 +1,16 @@
-"""Probe final RAG prompts against kb_v3 chunks for CER, MEC, EOR, and token usage."""
+"""Probe RAG prompts for legal evidence preservation and token usage."""
 from __future__ import annotations
 
 import re
 import unicodedata
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Sequence
+from typing import Any, Callable, Iterable
 
 from src.context_budgeting.formatter import DEFAULT_LEGAL_SYSTEM_PROMPT, format_chat_prompt
 from src.context_budgeting.schemas import article_key
-from src.evaluation.schemas import (
-    AnnotatedGoldenQAItem,
-    ChunkMatchDetail,
-    PromptPreservationResult,
-)
+from src.evaluation.schemas import AnnotatedGoldenQAItem, ChunkMatchDetail, PromptPreservationResult
 from src.kb.schemas import KBChunk
+from src.legal_common import normalize_article_key
 
-if TYPE_CHECKING:
-    from src.generation.prompt_templates import LegalPromptBuilder
-    from src.retrieval.schemas import RetrievedArticle
 
 # Matches LegalPromptBuilder headers:
 #   --- TÀI LIỆU #1 [Văn bản: 47/2011/tt-bca | Điều 7 | Năm: 2011] ---
@@ -74,12 +68,11 @@ def parse_prompt_article_blocks(context_text: str) -> dict[tuple[str, str], list
         return blocks
 
     for idx, m in enumerate(matches):
-        law_id = m.group(1).strip().lower()
-        article_id = m.group(2).strip().lower()
+        key = normalize_article_key(m.group(1), m.group(2))
         start = m.end()
         end = matches[idx + 1].start() if idx + 1 < len(matches) else len(context_text)
         body = context_text[start:end]
-        blocks.setdefault((law_id, article_id), []).append(body)
+        blocks.setdefault(key, []).append(body)
     return blocks
 
 
@@ -135,11 +128,6 @@ def check_chunk_intact(
     return False, scoped_found, best_overlap
 
 
-def format_chat_input(prompt_text: str, tokenizer: Any = None, system_prompt: str = DEFAULT_LEGAL_SYSTEM_PROMPT) -> str:
-    """Delegate to `format_chat_prompt` so token accounting matches budgeting and inference."""
-    return format_chat_prompt(prompt_text, tokenizer=tokenizer, system_prompt=system_prompt)
-
-
 def apply_tokenizer_truncation(
     prompt_text: str,
     tokenizer: Any | None = None,
@@ -152,9 +140,9 @@ def apply_tokenizer_truncation(
     Returns `(input_tokens_total, input_tokens_pre_truncation, context_tokens, was_truncated, effective_prompt_text)`.
     """
     context_body = extract_context_section(prompt_text)
+    formatted = format_chat_prompt(prompt_text, tokenizer=tokenizer, system_prompt=system_prompt)
 
     if tokenizer is not None:
-        formatted = format_chat_input(prompt_text, tokenizer=tokenizer, system_prompt=system_prompt)
         full_enc = tokenizer(formatted, truncation=False, add_special_tokens=True)
         pre_ids = full_enc["input_ids"] if isinstance(full_enc, dict) else full_enc.input_ids
         if pre_ids and isinstance(pre_ids[0], list):
@@ -170,7 +158,6 @@ def apply_tokenizer_truncation(
         return len(eff_ids), pre_count, len(ctx_ids), was_truncated, eff_text
 
     if token_counter is not None:
-        formatted = format_chat_input(prompt_text, tokenizer=None, system_prompt=system_prompt)
         pre_count = int(token_counter(formatted))
         ctx_count = int(token_counter(context_body))
         was_truncated = pre_count > max_length
@@ -178,7 +165,6 @@ def apply_tokenizer_truncation(
         return eff_count, pre_count, ctx_count, was_truncated, prompt_text
 
     # Deterministic fallback word estimate only when neither tokenizer nor custom counter is supplied
-    formatted = format_chat_input(prompt_text, tokenizer=None, system_prompt=system_prompt)
     pre_count = len(formatted.split())
     ctx_count = len(context_body.split())
     return min(pre_count, max_length), pre_count, ctx_count, pre_count > max_length, prompt_text
@@ -282,23 +268,3 @@ def evaluate_prompt_preservation(
         missing_chunk_ids=missing,
         details=details,
     )
-
-
-def probe_legal_prompt_builder(
-    builder: LegalPromptBuilder,
-    qa_item: AnnotatedGoldenQAItem,
-    articles: Sequence[RetrievedArticle],
-    kb_by_id: dict[str, KBChunk],
-    policy_name: str = "LegalPromptBuilder",
-    **kwargs: Any,
-) -> tuple[str, PromptPreservationResult]:
-    """Run `LegalPromptBuilder.build_prompt` and immediately audit CER/MEC/tokens on the output."""
-    prompt_text = builder.build_prompt(qa_item.question, list(articles))
-    result = evaluate_prompt_preservation(
-        prompt_text=prompt_text,
-        qa_item=qa_item,
-        kb_by_id=kb_by_id,
-        policy_name=policy_name,
-        **kwargs,
-    )
-    return prompt_text, result

@@ -6,6 +6,7 @@ import threading
 from typing import Any, Dict, List, Sequence, Tuple
 
 from src.kb.schemas import KBChunk
+from src.legal_common import normalize_article_key
 from src.retrieval.schemas import RetrievedArticle
 
 
@@ -63,7 +64,7 @@ class ArticleChunkLookup:
         for art in articles:
             raw_law = art.law_id
             raw_art = str(art.article_id)
-            cache_key = (collection_name, raw_law.strip().lower(), raw_art.strip().lower())
+            cache_key = (collection_name, *normalize_article_key(raw_law, raw_art))
             if cache_key in seen_norm:
                 continue
             seen_norm.add(cache_key)
@@ -117,7 +118,7 @@ class ArticleChunkLookup:
         for pt in all_points:
             chunk = KBChunk.model_validate(pt.payload or {})
             out[chunk.chunk_id] = chunk
-            ck = (collection_name, chunk.law_id.strip().lower(), str(chunk.article_id).strip().lower())
+            ck = (collection_name, *normalize_article_key(chunk.law_id, chunk.article_id))
             fetched_by_key.setdefault(ck, {})[chunk.chunk_id] = chunk
 
         if self._max_cached_articles > 0:

@@ -6,6 +6,7 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, Field
 
 from src.kb.schemas import KBChunk
+from src.legal_common import normalize_article_key
 from src.retrieval.schemas import RetrievedArticle
 
 BudgetPolicyName = Literal["B0", "B1", "B2"]
@@ -20,7 +21,7 @@ class _HasArticleRef(Protocol):
 
 def article_key(obj: _HasArticleRef) -> ArticleKey:
     """Trả về khóa chuẩn hóa `(law_id, article_id)` dạng chữ thường để gom theo Điều."""
-    return obj.law_id.strip().lower(), str(obj.article_id).strip().lower()
+    return normalize_article_key(obj.law_id, obj.article_id)
 
 
 class DifficultyEstimate(BaseModel):

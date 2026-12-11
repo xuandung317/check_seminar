@@ -7,6 +7,7 @@ from typing import Iterable, Literal
 
 from src.evaluation.schemas import LegalCitationRef
 
+
 # Match explicit bracketed citations such as [Văn bản: 47/2011/tt-bca, Điều 7] or [47/2011/TT-BCA, Điều 7, Khoản 4]
 _BRACKET_CITE_RE = re.compile(
     r"\[(?:Văn\s*bản\s*:\s*)?([0-9]+/[0-9]{4}/[A-Za-z0-9À-ỹ\-]+)\s*,\s*Điều\s+([0-9]+[A-Za-z]?)\b"
@@ -42,10 +43,6 @@ _CLAUSE_ONLY_RE = re.compile(
     rf"{_KHOAN_KW}\s+([0-9]+(?:\s*(?:,|và|hoặc)\s*(?:Khoản\s+)?[0-9]+\b)*)\b",
     re.IGNORECASE,
 )
-
-
-def _norm(text: str) -> str:
-    return unicodedata.normalize("NFC", text or "").strip()
 
 
 def _extract_points_list(raw: str) -> list[str]:
@@ -130,7 +127,7 @@ def extract_legal_citations(
     Splits text into clause/sentence segments and tracks active (law_id, article_id) context so both
     structured tags (`[Văn bản: X, Điều Y]`) and natural Vietnamese legal prose are parsed accurately.
     """
-    norm_text = _norm(text)
+    norm_text = unicodedata.normalize("NFC", text or "").strip()
     if not norm_text:
         return []
 

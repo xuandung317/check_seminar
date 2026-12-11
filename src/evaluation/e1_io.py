@@ -6,7 +6,6 @@ import collections
 import json
 import math
 import re
-import subprocess
 import unicodedata
 from pathlib import Path
 from typing import Any, Sequence
@@ -64,21 +63,6 @@ def _norm_tokens(text: str) -> list[str]:
     return _TOKEN_RE.findall(norm)
 
 
-def get_git_commit() -> str | None:
-    """Return short git HEAD commit SHA if available, else None."""
-    try:
-        res = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=5,
-        )
-        return res.stdout.strip() or None
-    except (OSError, subprocess.SubprocessError):
-        return None
-
-
 def load_qa_items(qa_path: Path, limit: int | None = None) -> list[AnnotatedGoldenQAItem]:
     raw = json.loads(qa_path.read_text(encoding="utf-8"))
     items = [AnnotatedGoldenQAItem.model_validate(x) for x in raw]
@@ -105,21 +89,6 @@ def append_jsonl(path: Path, row: dict[str, Any]) -> None:
     with path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
         f.flush()
-
-
-def load_predictions(pred_path: Path | None) -> dict[str, dict[str, Any]]:
-    """Load per-qid model answers and optional `JudgeEvaluation` objects from JSON or JSONL."""
-    if pred_path is None or not pred_path.exists():
-        return {}
-    text = pred_path.read_text(encoding="utf-8").strip()
-    if not text:
-        return {}
-    if pred_path.suffix.lower() == ".jsonl":
-        return read_jsonl_map(pred_path)
-    loaded = json.loads(text)
-    if isinstance(loaded, dict):
-        return loaded
-    return {str(r.get("qid") or r.get("id")): r for r in loaded}
 
 
 def unpack_pool_entry(
@@ -213,12 +182,9 @@ def load_frozen_pools(
                 budgeter_kb.setdefault(ch.chunk_id, ch)
             cands = chs
 
-        if has_explicit_kb:
-            eval_kb = {**gold_kb, **budgeter_kb}
-            out[item.id] = (cands, budgeter_kb, eval_kb)
-        else:
-            merged_kb = {**gold_kb, **budgeter_kb}
-            out[item.id] = (cands, merged_kb)
+        # Gold context is for evaluation only, including for legacy pools without kb_chunks.
+        eval_kb = {**gold_kb, **budgeter_kb}
+        out[item.id] = (cands, budgeter_kb, eval_kb)
     return out
 
 

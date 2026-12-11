@@ -6,15 +6,13 @@ from pathlib import Path
 import pytest
 
 from src.evaluation.citations import compute_citation_f1, extract_legal_citations
-from src.evaluation.context_probe import evaluate_prompt_preservation, probe_legal_prompt_builder
+from src.evaluation.context_probe import evaluate_prompt_preservation
 from src.evaluation.e1_io import load_qa_items, parse_golden_qa_context
-from src.evaluation.metrics import score_judge_evaluation, score_request, summarize_policy
+from src.evaluation.metrics import score_request, summarize_policy
 from src.evaluation.schemas import (
     AnnotatedGoldenQAItem,
-    ClaimVerdict,
     EvalRequestInput,
     ExpectedClaim,
-    JudgeEvaluation,
     LegalCitationRef,
 )
 from src.evaluation.stats import compare_policies, evaluate_rq3_non_inferiority, holm_adjust, mcnemar_exact_test
@@ -169,7 +167,8 @@ def test_live_legal_prompt_builder_integration() -> None:
         evidence_chunks=[RetrievedChunk(**c.model_dump(), score=0.9) for c in chunks if c.clause_no == 4],
     )
     builder = LegalPromptBuilder(expand_full_article=False)
-    _, res = probe_legal_prompt_builder(builder, qa_item, [art], by_id)
+    prompt = builder.build_prompt(qa_item.question, [art])
+    res = evaluate_prompt_preservation(prompt, qa_item, by_id)
     assert res.cer == 1.0
     assert res.mec is True
 
@@ -202,17 +201,14 @@ def test_metrics_statistical_tests_and_rq3() -> None:
         prompt_b1 = _render_grouped(chs)
         prompt_b2 = _render_grouped([kb_by_id[cid] for cid in item.evidence_spec.required_chunk_ids])
 
-        verdicts = [ClaimVerdict(claim_id=cl.claim_id, covered=True, grounded_in_prompt=True) for cl in item.expected_claims]
-        judge = JudgeEvaluation(claim_verdicts=verdicts, contradiction=False)
-
         rows_b1.append(score_request(item, EvalRequestInput(
             qid=item.id, policy_name="B1", prompt_text=prompt_b1, model_answer=item.golden_answer,
-            input_tokens_total=450, context_tokens=300, finish_reason="stop", judge_eval=judge,
+            input_tokens_total=450, context_tokens=300, finish_reason="stop",
             candidate_articles=[(a.law_id, a.article_id) for a in item.relevant_articles],
         ), kb_by_id))
         rows_b2.append(score_request(item, EvalRequestInput(
             qid=item.id, policy_name="B2", prompt_text=prompt_b2, model_answer=item.golden_answer,
-            input_tokens_total=260, context_tokens=110, finish_reason="stop", judge_eval=judge,
+            input_tokens_total=260, context_tokens=110, finish_reason="stop",
             candidate_articles=[(a.law_id, a.article_id) for a in item.relevant_articles],
         ), kb_by_id))
 
@@ -220,58 +216,17 @@ def test_metrics_statistical_tests_and_rq3() -> None:
     assert summary_b2["overall"]["cer"]["mean"] == 1.0
     assert summary_b2["overall"]["token_saving_rate"] > 0.4
 
-    deltas = compare_policies(rows_b1, rows_b2, confirmatory_metrics=["cer", "input_tokens_total", "strict_grounded_answer_correctness"])
-    assert len(deltas) == 3
+    deltas = compare_policies(rows_b1, rows_b2, confirmatory_metrics=["cer", "input_tokens_total"])
+    assert len(deltas) == 2
 
-    rq3 = evaluate_rq3_non_inferiority(rows_b1, rows_b2, quality_metric="strict_grounded_answer_correctness", delta_margin=0.05)
+    rq3 = evaluate_rq3_non_inferiority(rows_b1, rows_b2, quality_metric="cer", delta_margin=0.05)
     assert rq3.passed is True
     assert rq3.non_inferior is True
     assert rq3.tokens_reduced is True
 
 
-def test_optional_claims_excluded_from_required_claim_coverage() -> None:
-    curated = _load_finalized_qa()["Q097"]
 
-    req_only = EvalRequestInput(
-        qid="Q097",
-        policy_name="B2",
-        prompt_text="",
-        model_answer="",
-        input_tokens_total=100,
-        context_tokens=50,
-        judge_eval=JudgeEvaluation(
-            claim_verdicts=[
-                ClaimVerdict(claim_id="C1", covered=True, grounded_in_prompt=True),
-                ClaimVerdict(claim_id="C2", covered=True, grounded_in_prompt=True),
-                ClaimVerdict(claim_id="C3", covered=False, grounded_in_prompt=True),
-            ],
-            contradiction=False,
-        ),
-    )
-    cov, gcov, contra, grounded_all, strict = score_judge_evaluation(curated, req_only)
-    assert (cov, gcov, contra, grounded_all, strict) == (1.0, 1.0, False, True, True)
-
-    ungrounded_opt = EvalRequestInput(
-        qid="Q097",
-        policy_name="B2",
-        prompt_text="",
-        model_answer="",
-        input_tokens_total=100,
-        context_tokens=50,
-        judge_eval=JudgeEvaluation(
-            claim_verdicts=[
-                ClaimVerdict(claim_id="C1", covered=True, grounded_in_prompt=True),
-                ClaimVerdict(claim_id="C2", covered=True, grounded_in_prompt=True),
-                ClaimVerdict(claim_id="C3", covered=True, grounded_in_prompt=False),
-            ],
-            contradiction=False,
-        ),
-    )
-    cov2, gcov2, contra2, grounded_all2, strict2 = score_judge_evaluation(curated, ungrounded_opt)
-    assert (cov2, gcov2, contra2, grounded_all2, strict2) == (1.0, 1.0, False, False, False)
-
-
-def test_required_abstention_claim_scoring_and_categories() -> None:
+def test_required_abstention_claim_categories() -> None:
     assert ExpectedClaim(
         claim_id="C1", text="ok", supporting_chunk_ids=["a::d1::k1"], evidence_status="matched"
     ).claim_category == "required_grounded"
@@ -291,52 +246,7 @@ def test_required_abstention_claim_scoring_and_categories() -> None:
     q004 = _load_finalized_qa()["Q004"]
     assert [c.claim_category for c in q004.expected_claims[:2]] == ["required_grounded", "required_abstention"]
     assert all(c.claim_category == "required_grounded" for c in q004.expected_claims if c.claim_id != "C2")
-    n_q4 = len(q004.expected_claims)
-    expected_frac = round((n_q4 - 1) / n_q4, 4)
 
-    abstention_ok = EvalRequestInput(
-        qid="Q004",
-        policy_name="B2",
-        prompt_text="",
-        model_answer="",
-        input_tokens_total=100,
-        context_tokens=50,
-        judge_eval=JudgeEvaluation(
-            claim_verdicts=[
-                ClaimVerdict(claim_id=c.claim_id, covered=True, grounded_in_prompt=(not c.is_abstention))
-                for c in q004.expected_claims
-            ],
-            contradiction=False,
-        ),
-    )
-    assert score_judge_evaluation(q004, abstention_ok) == (1.0, 1.0, False, True, True)
-
-    abstention_missed = EvalRequestInput(
-        qid="Q004",
-        policy_name="B2",
-        prompt_text="",
-        model_answer="",
-        input_tokens_total=100,
-        context_tokens=50,
-        judge_eval=JudgeEvaluation(
-            claim_verdicts=[
-                ClaimVerdict(claim_id=c.claim_id, covered=(not c.is_abstention), grounded_in_prompt=(not c.is_abstention))
-                for c in q004.expected_claims
-            ],
-            contradiction=False,
-        ),
-    )
-    assert score_judge_evaluation(q004, abstention_missed) == (expected_frac, expected_frac, False, True, False)
-
-    non_abstention_item = q004.model_copy(
-        update={
-            "expected_claims": [
-                c.model_copy(update={"is_abstention": False}) if c.is_abstention else c
-                for c in q004.expected_claims
-            ]
-        }
-    )
-    assert score_judge_evaluation(non_abstention_item, abstention_ok) == (1.0, expected_frac, False, False, False)
 
 
 def test_eor_detects_omission_when_exception_overlaps_core() -> None:

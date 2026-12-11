@@ -5,17 +5,10 @@ from typing import Any, Callable, Sequence
 
 from src.context_budgeting.schemas import ArticleKey, article_key
 from src.kb.schemas import KBChunk
+from src.legal_common import EMPTY_CONTEXT_TEXT, LEGAL_SYSTEM_PROMPT, build_user_prompt
 from src.retrieval.schemas import RetrievedArticle, RetrievedChunk
 
-EMPTY_CONTEXT_TEXT = "Không tìm thấy văn bản pháp luật liên quan."
-DEFAULT_LEGAL_SYSTEM_PROMPT = (
-    "Bạn là chuyên gia tư vấn pháp luật Việt Nam. Nhiệm vụ của bạn là trả lời câu hỏi "
-    "của người dùng DỰA TRÊN DUY NHẤT thông tin trong phần [CĂN CỨ PHÁP LÝ] được cung cấp.\n"
-    "Quy tắc bắt buộc:\n"
-    "1. Chỉ sử dụng thông tin có trong [CĂN CỨ PHÁP LÝ], tuyệt đối không tự suy diễn hoặc bịa đặt.\n"
-    "2. Trích dẫn chính xác mã văn bản và điều luật theo định dạng: [Văn bản: <law_id>, Điều <article_id>].\n"
-    "3. Trình bày câu trả lời rõ ràng gồm: (1) Kết luận, (2) Căn cứ pháp lý, (3) Phân tích chi tiết."
-)
+DEFAULT_LEGAL_SYSTEM_PROMPT = LEGAL_SYSTEM_PROMPT
 
 
 def load_hf_tokenizer(model_id: str) -> Any:
@@ -31,13 +24,6 @@ def load_hf_tokenizer(model_id: str) -> Any:
     return tok
 
 
-def _extract_token_count_from_encoding(enc: Any) -> int:
-    ids = enc["input_ids"] if isinstance(enc, dict) else enc.input_ids
-    if hasattr(ids, "shape"):
-        return int(ids.shape[-1])
-    return len(ids[0] if ids and isinstance(ids[0], list) else ids)
-
-
 def count_text_tokens(
     text: str,
     *,
@@ -50,7 +36,10 @@ def count_text_tokens(
         return 0
     if tokenizer is not None:
         enc = tokenizer(text, truncation=False, add_special_tokens=add_special_tokens)
-        return _extract_token_count_from_encoding(enc)
+        ids = enc["input_ids"] if isinstance(enc, dict) else enc.input_ids
+        if hasattr(ids, "shape"):
+            return int(ids.shape[-1])
+        return len(ids[0] if ids and isinstance(ids[0], list) else ids)
     if token_counter is not None:
         return int(token_counter(text))
     return len(text.split())
@@ -116,15 +105,6 @@ def format_article_header(idx: int, chunk: KBChunk) -> str:
         lines.append(f"Tiêu đề: {chunk.article_title}")
     lines.append("Nội dung quy định:")
     return "\n".join(lines)
-
-
-def build_user_prompt(query: str, context_str: str) -> str:
-    """Ghép phần `[CĂN CỨ PHÁP LÝ]` và `[CÂU HỎI PHÁP LÝ]` thành prompt đầu vào hoàn chỉnh."""
-    return (
-        f"[CĂN CỨ PHÁP LÝ]\n{context_str}\n\n"
-        f"[CÂU HỎI PHÁP LÝ]\n{query.strip()}\n\n"
-        f"Hãy trả lời câu hỏi trên dựa đúng vào [CĂN CỨ PHÁP LÝ] và trích dẫn rõ mã văn bản, số điều."
-    )
 
 
 def _render_article_group(
