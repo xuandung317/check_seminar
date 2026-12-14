@@ -52,13 +52,10 @@ class HybridEmbedder:
         try:
             from sentence_transformers import SentenceTransformer
             logger.info(f"Loading dense model '{self.config.dense_model_name}' on device '{self.device}'...")
-            revision = self.config.dense_model_revision
-            try:
-                # Try the local cache first to skip slow network checks
-                model = SentenceTransformer(self.config.dense_model_name, device=self.device,
-                                            revision=revision, local_files_only=True)
-            except OSError:
-                model = SentenceTransformer(self.config.dense_model_name, device=self.device, revision=revision)
+            # Let the Hub reuse cached files and fetch missing modules such as 1_Pooling/config.json.
+            model = SentenceTransformer(
+                self.config.dense_model_name, device=self.device, revision=self.config.dense_model_revision
+            )
         except Exception as e:
             raise RuntimeError(f"Could not load dense model '{self.config.dense_model_name}': {e}") from e
         if self.config.dense_max_length is not None:

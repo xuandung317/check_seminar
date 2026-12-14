@@ -132,6 +132,19 @@ def test_dense_load_failure_raises() -> None:
     assert isinstance(err, RuntimeError), err
 
 
+def test_dense_load_allows_missing_pooling_config_at_pinned_revision() -> None:
+    cfg = make_ing_cfg()
+
+    def load_dense(name, *, device, revision, local_files_only=False):
+        assert (name, revision) == (cfg.dense_model_name, cfg.dense_model_revision)
+        if local_files_only:
+            raise TypeError("Pooling.__init__() missing 1 required positional argument: 'embedding_dimension'")
+        return FakeDense()
+
+    err = _with_fake_modules(load_dense, lambda **kw: FakeSparse())
+    assert err is None, err
+
+
 def test_sparse_load_failure_raises() -> None:
     err = _with_fake_modules(lambda *a, **kw: FakeDense(), _raise_oserror)
     assert isinstance(err, RuntimeError), err
