@@ -142,7 +142,7 @@ def _add_chunk(kb: ChunkMap, chunk: KBChunk, qid: str) -> None:
 
 
 def _load_candidates(entry: dict[str, Any], qid: str) -> tuple[list[RetrievedArticle], ChunkMap]:
-    """Chuẩn hóa cả dữ liệu cũ chỉ có chunk thành danh sách Điều cho ASCP."""
+    """Chuẩn hóa cả dữ liệu cũ chỉ có chunk thành danh sách Điều cho bộ chọn ngữ cảnh."""
     raw_kb = entry.get("kb_chunks", [])
     if isinstance(raw_kb, dict):
         raw_kb = raw_kb.values()

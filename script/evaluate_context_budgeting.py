@@ -1,18 +1,19 @@
-"""Stage 1, frozen pools only. Run from project root with python -m script.run_ascp.
+"""Evaluate context budgeting policies on frozen retrieval pools.
 
-Giai đoạn 1, chỉ chạy trên frozen pools. Chạy từ thư mục gốc dự án bằng `python -m script.run_ascp`.
+Đánh giá các cách chọn ngữ cảnh trên cùng tập ứng viên truy xuất đã lưu.
+Chạy từ thư mục gốc dự án bằng `python -m script.evaluate_context_budgeting`.
 """
 import argparse
 import json
 import torch
 from script.split_vit5 import DATA, POOL
-from src.context_budgeting.vit5 import BASE, ViT5Router, file_hash, metrics, LEVELS
+from src.context_budgeting.vit5_router import BASE, ViT5Router, file_hash, metrics, LEVELS
 from pathlib import Path
 
 from src.context_budgeting.baseline import fixed_top_k
 from src.context_budgeting.config import BUDGETS, FIXED, MODEL, POLICIES, ROUTED
 from src.evaluation.reporting import report
-from src.context_budgeting.ascp import ArticlePool
+from src.context_budgeting.context_selector import ContextSelector
 from src.context_budgeting.formatter import load_hf_tokenizer
 from src.evaluation.context_probe import evaluate_prompt_preservation
 from src.evaluation.data_io import load_frozen_pools, load_qa_items
@@ -27,15 +28,15 @@ def evaluate(args, tokenizer):
     rows = {p: [] for p in ("B0", "B1", *ROUTED, "B2-no-router")}
     for item, decision in zip(items, predictions, strict=True):
         articles, kb, eval_kb = pools[item.id]
-        pool = ArticlePool(item.question, articles, kb, tokenizer, args.cap)
+        selector = ContextSelector(item.question, articles, kb, tokenizer, args.cap)
         probes = {}
         for name in rows:
             if name in ROUTED:
-                prompt, ids, diag = vit5.select(pool, ROUTED[name], decision, budgets=args.budgets)
+                prompt, ids, diag = vit5.select(selector, ROUTED[name], decision, budgets=args.budgets)
             elif name == "B0":
                 prompt, ids, diag = fixed_top_k(item.question, articles, tokenizer, args.fixed, args.cap)
             else:
-                prompt, ids, diag = pool.select(POLICIES[name], fixed=args.fixed)
+                prompt, ids, diag = selector.select(POLICIES[name], fixed=args.fixed)
             key = (prompt, tuple(sorted(ids)))
             if key not in probes:
                 probes[key] = evaluate_prompt_preservation(

@@ -1,6 +1,6 @@
 # Cải tiến 2: Phân bổ ngân sách ngữ cảnh theo cấu trúc pháp lý
 
-> **Bản lưu lịch sử** dùng bộ định tuyến theo luật và tập test 400 câu. Phiên bản ViT5 + ASCP dùng tập test 100 câu. Xem [hướng dẫn hiện tại](../HUONG_DAN_CAI_TIEN_2.md).
+> **Bản lưu lịch sử** dùng bộ định tuyến theo luật và tập test 400 câu. Phiên bản dùng ViT5 và bộ chọn ngữ cảnh theo cấu trúc pháp lý có tập test 100 câu. Xem [hướng dẫn hiện tại](../HUONG_DAN_CAI_TIEN_2.md).
 
 ## Mục tiêu
 

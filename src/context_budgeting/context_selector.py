@@ -1,6 +1,6 @@
-"""ASCP for frozen article pools. Only retrieval and KB fields enter selection.
+"""Structure-Aware Context Selection for frozen article pools.
 
-ASCP cho tập Điều luật cố định (frozen article pools). Chỉ dùng các trường từ retrieval và KB để chọn lọc.
+Chọn ngữ cảnh theo cấu trúc pháp lý từ kết quả truy xuất và kho tri thức.
 """
 import re
 from collections import defaultdict
@@ -100,8 +100,8 @@ def dependencies(
     return frozenset(seen), unresolved
 
 
-class ArticlePool:
-    """Chia sẻ cache giữa các policy trên cùng một câu hỏi."""
+class ContextSelector:
+    """Chọn bằng chứng trong ngân sách token và chia sẻ cache giữa các policy cho cùng câu hỏi."""
 
     def __init__(self, query: str, articles: Sequence[RetrievedArticle],
                  kb: dict[str, KBChunk], tokenizer: Any, cap: int = 4096):

@@ -9,11 +9,11 @@ from statistics import mean
 import torch
 
 from script.split_vit5 import DATA, POOL
-from src.context_budgeting.ascp import ArticlePool
+from src.context_budgeting.context_selector import ContextSelector
 from src.context_budgeting.baseline import fixed_top_k
 from src.context_budgeting.config import LEVELS, MODEL, POLICIES
 from src.context_budgeting.formatter import load_hf_tokenizer
-from src.context_budgeting.vit5 import BASE, ViT5Router, file_hash
+from src.context_budgeting.vit5_router import BASE, ViT5Router, file_hash
 from src.evaluation.context_probe import evaluate_prompt_preservation
 from src.evaluation.data_io import load_frozen_pools, load_qa_items
 
@@ -34,7 +34,7 @@ def measure(tokenizer, router):
     rows = []
     for item, decision in zip(items, decisions, strict=True):
         articles, kb, eval_kb = pools[item.id]
-        pool = ArticlePool(item.question, articles, kb, tokenizer)
+        selector = ContextSelector(item.question, articles, kb, tokenizer)
         probes = {}
         policies = {}
         for name in FIXED_POLICIES:
@@ -43,7 +43,7 @@ def measure(tokenizer, router):
                 if name == "B0":
                     prompt, ids, _ = fixed_top_k(item.question, articles, tokenizer, budget)
                 else:
-                    prompt, ids, _ = pool.select(POLICIES[name], fixed=budget)
+                    prompt, ids, _ = selector.select(POLICIES[name], fixed=budget)
                 key = (prompt, tuple(sorted(ids)))
                 if key not in probes:
                     result = evaluate_prompt_preservation(

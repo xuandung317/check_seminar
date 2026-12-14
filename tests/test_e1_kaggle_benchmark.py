@@ -8,10 +8,10 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from script import run_ascp, split_vit5
+from script import evaluate_context_budgeting, split_vit5
 from script.split_vit5 import GOLDEN_QA, stratum
 from src.context_budgeting.config import ROUTED
-from src.context_budgeting.vit5 import ViT5Router, file_hash
+from src.context_budgeting.vit5_router import ViT5Router, file_hash
 from src.evaluation.data_io import append_jsonl, load_frozen_pools, load_qa_items, read_jsonl_map
 from src.evaluation.retrieval_pool import _config_hash, export_frozen_pools
 from src.evaluation.schemas import AnnotatedGoldenQAItem, EvidenceSpec
@@ -254,12 +254,12 @@ def test_export_to_e1_e2_and_reject_changed_pool(tmp_path, retrieval, monkeypatc
         def probabilities(self, questions, mask):
             return torch.tensor([[0., 0., 1.] if q == items[0].question else [1., 0., 0.] for q in questions])
 
-    monkeypatch.setattr(run_ascp, "DATA", tmp_path)
-    monkeypatch.setattr(run_ascp, "POOL", pool_path)
-    monkeypatch.setattr(run_ascp, "load_hf_tokenizer", lambda _: WordTokenizer())
-    monkeypatch.setattr(run_ascp, "ViT5Router", OfflineRouter)
+    monkeypatch.setattr(evaluate_context_budgeting, "DATA", tmp_path)
+    monkeypatch.setattr(evaluate_context_budgeting, "POOL", pool_path)
+    monkeypatch.setattr(evaluate_context_budgeting, "load_hf_tokenizer", lambda _: WordTokenizer())
+    monkeypatch.setattr(evaluate_context_budgeting, "ViT5Router", OfflineRouter)
     argv = ["--routers", str(models), "--bootstrap", "5"]
-    run_ascp.main(argv)
+    evaluate_context_budgeting.main(argv)
     out = tmp_path / "recalibrated/test"
 
     def policies(name):
@@ -279,4 +279,4 @@ def test_export_to_e1_e2_and_reject_changed_pool(tmp_path, retrieval, monkeypatc
 
     pool_path.write_text("changed", encoding="utf8")
     with pytest.raises(SystemExit):
-        run_ascp.main(argv)
+        evaluate_context_budgeting.main(argv)

@@ -1,4 +1,4 @@
-"""Dự đoán độ khó câu hỏi bằng ViT5 để cấp ngân sách ngữ cảnh cho ASCP."""
+"""Dự đoán độ khó câu hỏi bằng ViT5 để cấp ngân sách token cho bộ chọn ngữ cảnh."""
 import hashlib
 import json
 from pathlib import Path

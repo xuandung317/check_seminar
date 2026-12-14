@@ -1,4 +1,4 @@
-"""Kiểm tra baseline, chọn bằng chứng ASCP và cấp ngân sách ViT5."""
+"""Kiểm tra baseline, lựa chọn ngữ cảnh theo cấu trúc pháp lý và cấp ngân sách ViT5."""
 import json
 from dataclasses import replace
 from types import SimpleNamespace
@@ -10,10 +10,10 @@ import torch
 
 from script.calibrate_context_budgets import BUDGET_GRID, FIXED_POLICIES, calibration_report, choose_budget
 from src.context_budgeting.article_lookup import ArticleChunkLookup, ArticleLookupError
-from src.context_budgeting.ascp import ArticlePool, adaptive_k
+from src.context_budgeting.context_selector import ContextSelector, adaptive_k
 from src.context_budgeting.baseline import fixed_top_k
 from src.context_budgeting.config import BUDGETS, FULL, POLICIES, ROUTED
-from src.context_budgeting.vit5 import LABELS, ViT5Router, file_hash, metrics, verify_checkpoint
+from src.context_budgeting.vit5_router import LABELS, ViT5Router, file_hash, metrics, verify_checkpoint
 from tests.test_improvement2_common import article, clause, make_chunk
 
 
@@ -55,7 +55,7 @@ def make_exception_pool(missing=False, cap=4096):
     kb = {"p": lead, "c": child}
     if not missing:
         kb["e"] = clause("e", "Không áp dụng đối với Y", .1, 4)
-    return ArticlePool("Phạt bao nhiêu?", [article(child)], kb, None, cap)
+    return ContextSelector("Phạt bao nhiêu?", [article(child)], kb, None, cap)
 
 
 def test_largest_gap():
@@ -96,7 +96,7 @@ def test_role_fallback():
     a = make_chunk("a", "Hành vi X", .99)
     b = make_chunk("b", "Phạt tiền đối với X", .1, article_id="6")
     arts = [article(a), article(b)]
-    p = ArticlePool("Phạt bao nhiêu?", arts, {"a": a, "b": b}, None)
+    p = ContextSelector("Phạt bao nhiêu?", arts, {"a": a, "b": b}, None)
     assert p.select(FULL)[1] == ["a", "b"]
     assert p.select(ROUTED["B2-no-legal"])[1] == ["a"]
 
@@ -106,17 +106,17 @@ def test_overbudget_point_does_not_suppress_retrieved_parent():
     point = make_chunk("c", "dài " * 200, .9, parent_id="p")
     other = clause("o", "Quy định khác", .1, 2)
     kb = {c.chunk_id: c for c in (point, parent, other)}
-    pool = ArticlePool("Nội dung?", [article(point, parent, other)], kb, None)
-    budget = pool.render(frozenset({"p", "o"}), True)[1]
-    _, ids, info = pool.select(FULL, fixed=budget)
+    selector = ContextSelector("Nội dung?", [article(point, parent, other)], kb, None)
+    budget = selector.render(frozenset({"p", "o"}), True)[1]
+    _, ids, info = selector.select(FULL, fixed=budget)
     assert ids == ["o", "p"] and info["skipped"] == 1
 
 
 def test_role_fallback_after_oversized_seed():
     big = clause("a", "Phạt tiền " * 100, .9, 1)
     small = clause("b", "Phạt tiền", .1, 1, article_id="6")
-    pool = ArticlePool("Phạt bao nhiêu?", [article(big), article(small)], {"a": big, "b": small}, None)
-    _, ids, info = pool.select(FULL, fixed=50)
+    selector = ContextSelector("Phạt bao nhiêu?", [article(big), article(small)], {"a": big, "b": small}, None)
+    _, ids, info = selector.select(FULL, fixed=50)
     assert ids == ["b"] and not info["missing_roles"]
 
 
@@ -125,8 +125,8 @@ def test_ambiguous_reference_is_order_independent():
     first = clause("a", "Một", .1, 4)
     second = clause("b", "Hai", .1, 4)
     for chunks in ((seed, first, second), (second, first, seed)):
-        pool = ArticlePool("?", [article(seed)], {c.chunk_id: c for c in chunks}, None)
-        _, ids, info = pool.select(FULL)
+        selector = ContextSelector("?", [article(seed)], {c.chunk_id: c for c in chunks}, None)
+        _, ids, info = selector.select(FULL)
         assert not ids and info["insufficient"]
         assert "ambiguous_reference" in info["unresolved"][0]
 
@@ -137,13 +137,13 @@ def test_whole_clause_reference_is_atomic_but_point_reference_is_specific():
     a = make_chunk("a", "Hành vi A", .1, clause_no=4, parent_id="h")
     b = make_chunk("b", "dài " * 100, .1, clause_no=4, point_label="b", parent_id="h")
     kb = {c.chunk_id: c for c in (seed, head, a, b)}
-    pool = ArticlePool("?", [article(seed)], kb, None)
-    assert pool.select(FULL)[1] == ["a", "b", "h", "s"]
-    _, ids, diag = pool.select(FULL, fixed=80)
+    selector = ContextSelector("?", [article(seed)], kb, None)
+    assert selector.select(FULL)[1] == ["a", "b", "h", "s"]
+    _, ids, diag = selector.select(FULL, fixed=80)
     assert not ids and diag["insufficient"]
     kb["s"] = seed.model_copy(update={"text": "Trừ điểm a khoản 4 Điều này."})
-    pool = ArticlePool("?", [article(kb["s"])], kb, None)
-    assert pool.select(FULL)[1] == ["a", "h", "s"]
+    selector = ContextSelector("?", [article(kb["s"])], kb, None)
+    assert selector.select(FULL)[1] == ["a", "h", "s"]
 
 
 def test_label_budgets_and_scores():

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import torch
 from safetensors.torch import save_file
-from src.context_budgeting.vit5 import BASE, LABELS, LEVELS, ViT5Router, file_hash, metrics
+from src.context_budgeting.vit5_router import BASE, LABELS, LEVELS, ViT5Router, file_hash, metrics
 from script.split_vit5 import DATA, article
 
 
