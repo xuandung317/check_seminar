@@ -57,19 +57,43 @@ Chia theo 430 nhóm Điều luật chính để các câu cùng Điều chính n
 
 Trên 50 câu validation, thử 22 mức từ 256 đến 2.048 token và 1.540 bộ ba tăng dần cho dễ, vừa, khó. Chọn cấu hình dùng ít token đầu vào trung bình nhất mà cả CER và MEC đều đạt ít nhất **95% mức tốt nhất của từng chỉ số**. B0, B1 và B2-no-router dùng chung một mức ngân sách cố định thỏa ngưỡng của từng phương án.
 
-### 3. Thiết kế đánh giá
+---
 
-**E1** so sánh ba phương án trên cùng 100 câu kiểm thử và cùng tập ứng viên. Các chỉ số cần đo gồm CER, MEC và số token đầu vào trung bình mỗi câu.
+## Kết quả thực nghiệm trên Kaggle
 
-| Phương án | Cách chọn ngữ cảnh | Ngân sách token |
-|---|---|---|
-| B0 | Xếp các đoạn theo điểm, chọn từ tối đa 3 Điều | Cố định |
-| B1 | Chọn theo cấu trúc pháp lý, bắt đầu với tối đa 2 Điều | Cố định |
-| B2-ViT5 | Chọn theo cấu trúc pháp lý, dùng Adaptive-k | Theo độ khó do ViT5 dự đoán |
+Trên **500 câu Golden QA**, Recall@5 ở cấp Điều đạt **91,10%**. Đây là tỷ lệ Điều luật liên quan có mặt trong 5 Điều đứng đầu, tính trung bình theo câu hỏi. E1 và E2 chỉ dùng **100 câu test** để đo mức bảo toàn bằng chứng trong prompt và số token đầu vào. Thí nghiệm chưa đánh giá độ chính xác của câu trả lời do mô hình sinh ra.
 
-**E2** đánh giá đóng góp của từng thành phần bằng cách lần lượt tắt chúng. Ví dụ, B2-no-router giữ Adaptive-k và cách chọn theo cấu trúc của B2-ViT5 nhưng dùng ngân sách cố định. So sánh hai phương án này giúp đánh giá tác động của việc cấp ngân sách theo độ khó.
+**Hiệu chỉnh trên 50 câu validation.** ViT5 đạt macro-F1 cao nhất ở epoch 2/6 (0,308). Ngân sách cho phần căn cứ pháp lý là **1.536 token** khi dùng mức cố định, hoặc **256 / 704 / 1.792 token** tương ứng với nhãn dễ / vừa / khó.
 
-Phạm vi đánh giá dừng ở mức bảo toàn bằng chứng trong prompt và số token đầu vào. Độ chính xác của câu trả lời do mô hình sinh ra nằm ngoài phạm vi thử nghiệm này.
+### E1. So sánh ba phương án
+
+| Phương án | Cách chọn ngữ cảnh | CER | MEC | Token đầu vào/câu | Giảm so với B0 |
+|---|---|---:|---:|---:|---:|
+| B0 | Theo điểm, tối đa 3 Điều, ngân sách cố định | 61,40% | 41% | 1.516,99 | — |
+| B1 | Theo cấu trúc, bắt đầu với tối đa 2 Điều, ngân sách cố định | **74,10%** | **67%** | 1.096,80 | 27,70% |
+| B2-ViT5 | Theo cấu trúc, Adaptive-k và ngân sách theo độ khó | 72,61% | 63% | **965,96** | **36,32%** |
+
+So với B0, **B2-ViT5 tiết kiệm 551,03 token/câu** và giữ đủ bằng chứng cho **63 thay vì 41 câu**. Trong ba phương án E1, B1 giữ đủ bằng chứng cho nhiều câu nhất, với chi phí trung bình cao hơn B2-ViT5 130,84 token/câu.
+
+### E2. Đóng góp của từng thành phần
+
+Mỗi biến thể dưới đây thay đổi một phần của B2-ViT5. Mốc đối chiếu là **CER 72,61%, MEC 63% và 965,96 token/câu**.
+
+| Biến thể | Thay đổi so với B2-ViT5 | CER | MEC | Token đầu vào/câu |
+|---|---|---:|---:|---:|
+| B2-no-group | Bỏ gom nhóm theo Điều khi tạo prompt | 66,93% | 57% | 1.038,01 |
+| B2-no-parent | Bỏ nội dung cha | 60,74% | 40% | 948,23 |
+| B2-no-legal | Bỏ ưu tiên vai trò pháp lý và bảo vệ ngoại lệ | 71,61% | 62% | 960,15 |
+| B2-no-role-priority | Bỏ ưu tiên theo vai trò pháp lý | 71,61% | 62% | 959,51 |
+| B2-no-exception | Bỏ cơ chế giữ ngoại lệ được dẫn chiếu | 72,61% | 63% | 965,69 |
+| B2-no-k | Thay Adaptive-k bằng tối đa 2 Điều khởi đầu | 72,11% | 63% | **898,02** |
+| B2-no-router | Giữ Adaptive-k, dùng ngân sách cố định | **78,35%** | **70%** | 1.201,44 |
+
+- **Nội dung cha** có tác động lớn nhất đến MEC trong các thành phần bị loại bỏ. Khi bỏ nội dung cha, MEC giảm từ 63% xuống 40%, trong khi chỉ tiết kiệm 17,73 token/câu.
+- **ViT5** dự đoán đúng độ khó của 41/100 câu (macro-F1 0,268). Mô hình dự đoán 73 câu vừa, 27 câu khó và không dự đoán câu nào dễ dù tập test có 17 câu dễ. So với B2-no-router, B2-ViT5 dùng ít hơn **19,60%** token nhưng giữ đủ bằng chứng cho ít hơn **7 câu**. Cả 7 câu này đều được cấp 704 token.
+- **Ngoại lệ** chỉ xuất hiện trong 4 câu test. B2-ViT5 bỏ sót ngoại lệ ở 1 câu. Mẫu này quá nhỏ để kết luận về hiệu quả của cơ chế giữ ngoại lệ.
+
+*Nguồn số liệu được đối chiếu giữa [notebook Kaggle](../notebook/run-e1-final-benchmark-kaggle197c1feb1f.ipynb) (cell 5–7) và `e1_all_500_top5.zip` (`budget_calibration.json`, `E1.csv`, `E2.csv`, `routers.json`, `per_question.jsonl`).*
 
 ---
 
