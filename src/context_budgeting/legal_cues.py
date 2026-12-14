@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 from src.kb.schemas import KBChunk
+from src.legal_common import ARTICLE_ID_PATTERN
 
 # Dấu hiệu ngoại lệ/loại trừ thực chất (tránh bắt nhầm từ toán học như "bù trừ")
 EXCEPTION_RE = re.compile(
@@ -37,7 +38,7 @@ OPEN_COMPOUND_QUERY_RE = re.compile(
     r"bao\s+gồm|gồm\s+những|quyền\s+và\s+nghĩa\s+vụ|trách\s+nhiệm\s+gì|thẩm\s+quyền|trình\s+tự|thủ\s+tục|xử\s+lý)\b",
     re.IGNORECASE,
 )
-QUERY_ARTICLE_REF_RE = re.compile(r"\bĐiều\s+[0-9]+[a-z]?\b", re.IGNORECASE)
+QUERY_ARTICLE_REF_RE = re.compile(rf"\bĐiều\s+{ARTICLE_ID_PATTERN}\b", re.IGNORECASE)
 CONDITION_RE = re.compile(
     r"\b(?:nếu|khi|trong\s+trường\s+hợp|trường\s+hợp|điều\s+kiện|đối\s+với|áp\s+dụng\s+(?:đối\s+với|cho|khi)|"
     r"trong\s+thời\s+hạn|trước\s+thời\s+điểm|sau\s+khi|chỉ\s+được|phải\s+(?:bảo\s+đảm|đáp\s+ứng|có)|"

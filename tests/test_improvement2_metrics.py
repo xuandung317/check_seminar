@@ -1,78 +1,61 @@
-"""Unit tests for Improvement 2 citation extraction, kb_v3 context probe, EOR, metrics, and RQ3 stats."""
-from __future__ import annotations
-
-from pathlib import Path
+"""Bảo toàn bằng chứng, chấm câu trả lời LLM và thống kê báo cáo."""
+import math
 
 import pytest
 
+from script.split_vit5 import GOLDEN_QA
+from src.context_budgeting.formatter import render_context_blocks
 from src.evaluation.citations import compute_citation_f1, extract_legal_citations
 from src.evaluation.context_probe import evaluate_prompt_preservation
-from src.evaluation.e1_io import load_qa_items, parse_golden_qa_context
-from src.evaluation.metrics import score_request, summarize_policy
-from src.evaluation.schemas import (
-    AnnotatedGoldenQAItem,
-    EvalRequestInput,
-    ExpectedClaim,
-    LegalCitationRef,
+from src.evaluation.data_io import load_qa_items, parse_golden_qa_context
+from src.evaluation.metrics import (
+    compute_candidate_article_recall, compute_pool_article_recall, score_request, summarize_policy,
 )
-from src.evaluation.stats import compare_policies, evaluate_rq3_non_inferiority, holm_adjust, mcnemar_exact_test
-from src.kb.parser import parse_article
-from src.kb.schemas import KBChunk, LawMeta
-
-DATASET_DIR = Path(__file__).resolve().parents[1] / "results" / "e1_e2_dataset_prep"
-GOLDEN_DEV = DATASET_DIR / "golden_qa_dev.json"
-GOLDEN_TEST = DATASET_DIR / "golden_qa_test.json"
-
-
-def _load_finalized_qa() -> dict[str, AnnotatedGoldenQAItem]:
-    items = load_qa_items(GOLDEN_DEV) + load_qa_items(GOLDEN_TEST)
-    return {it.id: it for it in items}
+from src.evaluation.reporting import diagnostics, paired_statistics
+from src.evaluation.schemas import EvalRequestInput, LegalCitationRef
+from src.evaluation.stats import bootstrap_ci, paired_bootstrap_ci
+from src.generation.prompt_templates import LegalPromptBuilder
+from src.legal_common import build_user_prompt
+from src.retrieval.schemas import RetrievedChunk
+from tests.test_improvement2_common import WordTokenizer, article
 
 
-def _format_legal_prompt_builder_style(question: str, blocks: list[tuple[str, str, str, list[KBChunk]]]) -> str:
-    """Exact replica of `LegalPromptBuilder.build_prompt` output format for pure-Python offline testing."""
-    rendered_blocks = []
-    for idx, (law_id, article_id, article_title, art_chunks) in enumerate(blocks, start=1):
-        header = f"--- TÀI LIỆU #{idx} [Văn bản: {law_id} | Điều {article_id} | Năm: 2020] ---"
-        evidence_lines = []
-        for c in art_chunks[:3]:
-            loc = []
-            if c.clause_no is not None:
-                loc.append(f"Khoản {c.clause_no}")
-            if c.point_label is not None:
-                loc.append(f"Điểm {c.point_label}")
-            prefix = f"[{' - '.join(loc)}] " if loc else ""
-            evidence_lines.append(f"{prefix}{c.text}")
-        body = "\n".join(evidence_lines)[:1800]
-        rendered_blocks.append(f"{header}\nTiêu đề: {article_title}\nNội dung quy định:\n{body}")
-    context_str = "\n\n".join(rendered_blocks)
-    return (
-        f"[CĂN CỨ PHÁP LÝ]\n{context_str}\n\n"
-        f"[CÂU HỎI PHÁP LÝ]\n{question.strip()}\n\n"
-        f"Hãy trả lời câu hỏi trên dựa đúng vào [CĂN CỨ PHÁP LÝ] và trích dẫn rõ mã văn bản, số điều."
-    )
+@pytest.fixture(scope="module")
+def qa():
+    return {q.id: q for q in load_qa_items(GOLDEN_QA)}
 
 
-def test_extract_legal_citations_vietnamese_patterns() -> None:
-    text = (
-        "1. Kết luận: Bị phạt tiền.\n"
-        "2. Căn cứ pháp lý: [Văn bản: 41/2020/tt-bca, Điều 11] - Khoản 3 Điều 11 (Mẫu), Điểm a và Điểm b; "
-        "[Văn bản: 96/2020/nđ-cp, Điều 10] - Khoản 3, Khoản 8 và Khoản 9 Điều 10.\n"
-        "Ngoài ra theo Điểm b Khoản 5 và Điểm d Khoản 10 Điều 12 của Nghị định 100/2019/NĐ-CP."
-    )
-    refs = extract_legal_citations(text)
-    keys = {r.granular_key() for r in refs}
-    assert ("41/2020/tt-bca", "11", 3, "a") in keys
-    assert ("41/2020/tt-bca", "11", 3, "b") in keys
-    assert ("96/2020/nđ-cp", "10", 3, None) in keys
-    assert ("96/2020/nđ-cp", "10", 8, None) in keys
-    assert ("96/2020/nđ-cp", "10", 9, None) in keys
-    assert ("100/2019/nđ-cp", "12", 5, "b") in keys
-    assert ("100/2019/nđ-cp", "12", 10, "d") in keys
+def evidence(item):
+    return {c.chunk_id: c for c in parse_golden_qa_context({"context": item.context})}
 
-    q491_like = "Điều 8: Không sử dụng tài khoản 06 tháng liên tục sẽ hủy tài khoản theo Mẫu số 06."
-    assert extract_legal_citations(q491_like, default_law_id="15/2019/qđ-ttg") == [
-        LegalCitationRef(law_id="15/2019/qđ-ttg", article_id="8", clause_no=None, point_label=None, level="article")
+
+def prompt(item, chunks):
+    context, _ = render_context_blocks(chunks, hierarchy_grouping=True, score_map={})
+    return build_user_prompt(item.question, context)
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Điều 7 quy định mở tài khoản 123.", {(None, None)}),
+    ("Khoản 2 đến Khoản 4 Điều 7.", {(2, None), (3, None), (4, None)}),
+    ("Theo Điểm a Khoản 2 và Khoản 3 Điều 7.", {(2, "a"), (3, None)}),
+    ("[Văn bản: 47/2011/tt-bca, Điều 7], Khoản 2, Khoản 4, Điểm a.", {(2, None), (4, "a")}),
+    ("Khoản 3 Điều 7: Điểm a và Điểm b.", {(3, "a"), (3, "b")}),
+])
+def test_citation_scope(text, expected):
+    refs = extract_legal_citations(text, default_law_id="47/2011/tt-bca")
+    assert {ref.granular_key() for ref in refs} == {
+        ("47/2011/tt-bca", "7", number, point) for number, point in expected
+    }
+
+
+@pytest.mark.parametrize("text", [
+    "Theo Nghị định 100/2019/NĐ-CP Điều 5 và Nghị định 96/2020/NĐ-CP Khoản 3 Điều 10.",
+    "Theo Điều 5 Nghị định 100/2019/NĐ-CP và Khoản 3 Điều 10 Nghị định 96/2020/NĐ-CP.",
+    "Theo [Văn bản: 100/2019/NĐ-CP, Điều 5] và Khoản 3 Điều 10 Nghị định 96/2020/NĐ-CP.",
+])
+def test_multi_document_citations(text):
+    assert [r.granular_key() for r in extract_legal_citations(text)] == [
+        ("100/2019/nđ-cp", "5", None, None), ("96/2020/nđ-cp", "10", 3, None),
     ]
 
 
@@ -91,245 +74,147 @@ def test_citation_f1_article_vs_granular() -> None:
     assert (gran_p, gran_r, gran_f1) == (0.5, 0.5, 0.5)
 
 
-class _DummyTokenizer:
-    """Whitespace-based mock tokenizer with truncation & decode matching HF interface."""
+def test_citation_f1_granular_penalizes_an_extra_clause() -> None:
+    article = LegalCitationRef(law_id="05/1999/nđ-cp", article_id="1")
+    extra_clause = LegalCitationRef(law_id="05/1999/nđ-cp", article_id="1", clause_no=1)
 
-    def apply_chat_template(self, messages: list[dict[str, str]], tokenize: bool = False, add_generation_prompt: bool = True) -> str:
-        return "\n".join(f"{m['role']}: {m['content']}" for m in messages)
-
-    def __call__(self, text: str, truncation: bool = False, add_special_tokens: bool = True, max_length: int = 4096) -> dict[str, list[str]]:
-        toks = text.split()
-        if truncation:
-            toks = toks[:max_length]
-        return {"input_ids": toks}
-
-    def decode(self, ids: list[str], skip_special_tokens: bool = True) -> str:
-        return " ".join(ids)
+    assert compute_citation_f1([article, extra_clause], [article], "article") == (1.0, 1.0, 1.0)
+    assert compute_citation_f1([article, extra_clause], [article], "granular") == (0.5, 1.0, 0.6667)
+    assert compute_citation_f1([extra_clause], [article], "granular") == (0.0, 0.0, 0.0)
 
 
-def test_context_probe_catches_truncation_and_prevents_cross_article_false_positive() -> None:
-    qa_item = _load_finalized_qa()["Q006"]
-    chunks = parse_golden_qa_context(qa_item.model_dump())
-    by_id = {c.chunk_id: c for c in chunks}
+def test_probe_checks_article_and_effective_prompt(qa):
+    item = qa["Q006"]
+    kb = evidence(item)
+    chunks = [kb[cid] for cid in item.evidence_spec.required_chunk_ids]
+    full = prompt(item, chunks)
+    wrong = prompt(item, [c.model_copy(update={"article_id": "99"}) for c in chunks])
+    assert evaluate_prompt_preservation(wrong, item, kb).cer == 0
+    assert evaluate_prompt_preservation(full, item, kb).mec
+    truncated = evaluate_prompt_preservation(full, item, kb, tokenizer=WordTokenizer(), max_length=120)
+    assert truncated.was_truncated and truncated.cer < 1 and not truncated.mec
+    with pytest.raises(ValueError, match="effective_prompt_text"):
+        evaluate_prompt_preservation(full, item, kb, max_length=1)
+    empty = evaluate_prompt_preservation(full, item, kb, max_length=1, effective_prompt_text="")
+    assert empty.was_truncated and empty.cer == 0
 
-    assert any("96/2020/nđ-cp::d10::k3" in cid for cid in qa_item.evidence_spec.core_chunk_ids)
-    assert "96/2020/nđ-cp::d10::k8" in qa_item.evidence_spec.required_chunk_ids
 
-    other_chunks = parse_article(
-        "100/2019/nđ-cp",
-        {"article_id": "99", "title": "Điều 99", "text": "8. Hình thức xử phạt bổ sung:\na) Tịch thu."},
-        LawMeta(year=2019, doc_type="Nghị định", dept=[]),
+def test_exception_also_in_core_counts_once(qa):
+    item = qa["Q171"]
+    kb = evidence(item)
+    spec = item.evidence_spec
+    exc = spec.exception_chunk_ids[0]
+    assert exc in spec.core_chunk_ids
+    ids = spec.required_chunk_ids
+    full = prompt(item, [kb[i] for i in ids])
+    hit = evaluate_prompt_preservation(full, item, kb, selected_chunk_ids=ids)
+    assert hit.mec and hit.exception_omission is False
+    miss = evaluate_prompt_preservation(full, item, kb, selected_chunk_ids=set(ids) - {exc})
+    assert miss.exception_omission and miss.missing_chunk_ids == [exc]
+    assert miss.cer == round((len(ids) - 1) / len(ids), 4)
+
+
+def test_recall_distinguishes_empty_retrieval_from_missing_gold(qa):
+    item = qa["Q001"]
+    unlabeled = item.model_copy(update={"relevant_articles": []})
+    assert compute_candidate_article_recall([], item) == compute_pool_article_recall([], item, {}) == 0
+    assert compute_candidate_article_recall([], unlabeled) is None
+    assert compute_pool_article_recall([], unlabeled, {}) is None
+
+
+def test_llm_prompt_citations_and_policy_summary(qa):
+    item = qa["Q002"]
+    kb = evidence(item)
+    chunks = [RetrievedChunk(**kb[i].model_dump(), score=.9) for i in item.evidence_spec.required_chunk_ids]
+    text = LegalPromptBuilder(expand_full_article=False).build_prompt(item.question, [article(*chunks)])
+    probe = evaluate_prompt_preservation(text, item, kb, input_tokens_total=300)
+    assert probe.mec and probe.parent_scope_recall == 1 and probe.exception_omission is None
+    request = EvalRequestInput(
+        qid=item.id, policy_name="B2", prompt_text=text, input_tokens_total=probe.input_tokens_total,
+        model_answer="Theo Điểm a Khoản 3 Điều 11 của Thông tư 41/2020/TT-BCA.",
+        candidate_chunk_ids=list(kb), strict_correctness=False,
     )
-
-    wrong_prompt = _format_legal_prompt_builder_style(
-        qa_item.question,
-        [("100/2019/nđ-cp", "99", "Điều 99", other_chunks)],
-    )
-    res_wrong = evaluate_prompt_preservation(wrong_prompt, qa_item, by_id)
-    assert res_wrong.cer == 0.0
-    assert res_wrong.mec is False
-
-    partial_prompt = _format_legal_prompt_builder_style(
-        qa_item.question,
-        [("96/2020/nđ-cp", "10", qa_item.article_title, chunks[:3])],
-    )
-    res_partial = evaluate_prompt_preservation(partial_prompt, qa_item, by_id)
-    assert 0.0 < res_partial.cer < 1.0
-    assert res_partial.mec is False
-
-    full_prompt = "[CĂN CỨ PHÁP LÝ]\n--- TÀI LIỆU #1 [Văn bản: 96/2020/nđ-cp | Điều 10] ---\n" + "\n".join(
-        by_id[cid].text for cid in qa_item.evidence_spec.required_chunk_ids
-    ) + "\n\n[CÂU HỎI PHÁP LÝ]\n" + qa_item.question
-    res_full = evaluate_prompt_preservation(full_prompt, qa_item, by_id, tokenizer=_DummyTokenizer(), max_length=4096)
-    assert res_full.cer == 1.0
-    assert res_full.mec is True
-    assert res_full.was_truncated is False
-
-    res_tok_trunc = evaluate_prompt_preservation(full_prompt, qa_item, by_id, tokenizer=_DummyTokenizer(), max_length=120)
-    assert res_tok_trunc.was_truncated is True
-    assert res_tok_trunc.cer < 1.0
-    assert res_tok_trunc.mec is False
+    row = score_request(item, request, kb, probe)
+    baseline = row.model_copy(update={"policy_name": "B0", "input_tokens_total": 400})
+    summary = summarize_policy([row], baseline_rows=[baseline], n_resamples=10)
+    overall = summary["overall"]
+    assert overall["pool_article_recall"] == overall["cer"]["mean"] == 1
+    assert overall["article_citation_f1"]["mean"] == 1
+    assert overall["granular_citation_f1"]["mean"] == 0.6667
+    assert overall["strict_correctness"]["mean"] == 0
+    assert overall["token_saving_rate"] == 0.25
+    assert summary["by_tag"]["depends_on_parent"]["parent_scope_recall"] == 1
 
 
-def test_live_legal_prompt_builder_integration() -> None:
-    pytest.importorskip("pyvi")
-    from src.generation.prompt_templates import LegalPromptBuilder
-    from src.retrieval.schemas import RetrievedArticle, RetrievedChunk
-
-    qa_item = _load_finalized_qa()["Q001"]
-    chunks = parse_golden_qa_context(qa_item.model_dump())
-    by_id = {c.chunk_id: c for c in chunks}
-    art = RetrievedArticle(
-        law_id="47/2011/tt-bca",
-        article_id="7",
-        article_title=qa_item.article_title,
-        score=0.95,
-        evidence_chunks=[RetrievedChunk(**c.model_dump(), score=0.9) for c in chunks if c.clause_no == 4],
-    )
-    builder = LegalPromptBuilder(expand_full_article=False)
-    prompt = builder.build_prompt(qa_item.question, [art])
-    res = evaluate_prompt_preservation(prompt, qa_item, by_id)
-    assert res.cer == 1.0
-    assert res.mec is True
+def test_bootstrap_rejects_invalid_inputs():
+    with pytest.raises(ValueError):
+        bootstrap_ci([1], n_resamples=0)
+    with pytest.raises(ValueError):
+        bootstrap_ci([])
+    with pytest.raises(ValueError):
+        paired_bootstrap_ci([1], [math.nan])
 
 
-def test_metrics_statistical_tests_and_rq3() -> None:
-    p_mcn, n10, n01 = mcnemar_exact_test([True, False, False, False, False, False], [True, True, True, True, True, True])
-    assert (n10, n01) == (0, 5)
-    assert p_mcn == pytest.approx(0.0625, abs=1e-5)
+def test_bootstrap_mean_and_reproducibility():
+    values = [0, 0.5, 1]
+    result = bootstrap_ci(values)
+    assert result.n == 3
+    assert result.mean == 0.5
+    assert result.ci95 == (0, 1)
+    assert result == bootstrap_ci(values)
 
-    adj = holm_adjust([0.01, 0.04, 0.03])
-    assert adj == [0.03, 0.06, 0.06]
 
-    items = load_qa_items(GOLDEN_DEV, limit=6)
-    items_and_chunks = [(it, parse_golden_qa_context(it.model_dump())) for it in items]
-    kb_by_id = {c.chunk_id: c for _, chs in items_and_chunks for c in chs}
+def test_paired_bootstrap_uses_per_question_differences():
+    a, b = [10, 80, 45], [5, 75, 40]
+    assert paired_bootstrap_ci(a, b) == (-5, (-5, -5))
+    assert paired_bootstrap_ci(b, a) == (5, (5, 5))
+    with pytest.raises(ValueError):
+        paired_bootstrap_ci(a, b[:-1])
 
-    def _render_grouped(chunk_seq: list[KBChunk]) -> str:
-        grouped: dict[tuple[str, str], list[KBChunk]] = {}
-        for c in chunk_seq:
-            grouped.setdefault((c.law_id, c.article_id), []).append(c)
-        blocks = [
-            f"--- TÀI LIỆU #{i} [Văn bản: {lid} | Điều {aid}] ---\n" + "\n".join(c.text for c in grp)
-            for i, ((lid, aid), grp) in enumerate(grouped.items(), start=1)
+
+def records():
+    return {
+        policy: [
+            dict(qid="Q1", cer=0.5, mec=0, input_tokens=100 - saving),
+            dict(qid="Q2", cer=1, mec=1, input_tokens=200 - saving),
         ]
-        return "[CĂN CỨ PHÁP LÝ]\n" + "\n\n".join(blocks)
-
-    rows_b1 = []
-    rows_b2 = []
-    for item, chs in items_and_chunks:
-        prompt_b1 = _render_grouped(chs)
-        prompt_b2 = _render_grouped([kb_by_id[cid] for cid in item.evidence_spec.required_chunk_ids])
-
-        rows_b1.append(score_request(item, EvalRequestInput(
-            qid=item.id, policy_name="B1", prompt_text=prompt_b1, model_answer=item.golden_answer,
-            input_tokens_total=450, context_tokens=300, finish_reason="stop",
-            candidate_articles=[(a.law_id, a.article_id) for a in item.relevant_articles],
-        ), kb_by_id))
-        rows_b2.append(score_request(item, EvalRequestInput(
-            qid=item.id, policy_name="B2", prompt_text=prompt_b2, model_answer=item.golden_answer,
-            input_tokens_total=260, context_tokens=110, finish_reason="stop",
-            candidate_articles=[(a.law_id, a.article_id) for a in item.relevant_articles],
-        ), kb_by_id))
-
-    summary_b2 = summarize_policy(rows_b2, baseline_rows=rows_b1)
-    assert summary_b2["overall"]["cer"]["mean"] == 1.0
-    assert summary_b2["overall"]["token_saving_rate"] > 0.4
-
-    deltas = compare_policies(rows_b1, rows_b2, confirmatory_metrics=["cer", "input_tokens_total"])
-    assert len(deltas) == 2
-
-    rq3 = evaluate_rq3_non_inferiority(rows_b1, rows_b2, quality_metric="cer", delta_margin=0.05)
-    assert rq3.passed is True
-    assert rq3.non_inferior is True
-    assert rq3.tokens_reduced is True
+        for policy, saving in [("B0", 0), ("B1", 10), ("B2-ViT5", 30)]
+    }
 
 
-
-def test_required_abstention_claim_categories() -> None:
-    assert ExpectedClaim(
-        claim_id="C1", text="ok", supporting_chunk_ids=["a::d1::k1"], evidence_status="matched"
-    ).claim_category == "required_grounded"
-    assert ExpectedClaim(
-        claim_id="C2", text="chưa đủ căn cứ", is_abstention=True, supporting_chunk_ids=[], evidence_status="needs_review"
-    ).claim_category == "required_abstention"
-    assert ExpectedClaim(
-        claim_id="C3", text="opt", is_required=False, supporting_chunk_ids=["a::d1::k1"], evidence_status="matched"
-    ).claim_category == "optional_grounded"
-    assert ExpectedClaim(
-        claim_id="C4", text="opt miss", is_required=False, supporting_chunk_ids=[], evidence_status="needs_review"
-    ).claim_category == "optional_ungrounded"
-    assert ExpectedClaim(
-        claim_id="C5", text="ungrounded", is_abstention=False, supporting_chunk_ids=[], evidence_status="needs_review"
-    ).claim_category == "missing_evidence"
-
-    q004 = _load_finalized_qa()["Q004"]
-    assert [c.claim_category for c in q004.expected_claims[:2]] == ["required_grounded", "required_abstention"]
-    assert all(c.claim_category == "required_grounded" for c in q004.expected_claims if c.claim_id != "C2")
+def test_report_pairs_by_qid_and_only_returns_delta_and_ci():
+    rows = records()
+    rows["B1"].reverse()
+    pairs = paired_statistics(rows, 100)
+    assert pairs["B2-ViT5 minus B1"] == {
+        "cer": {"delta": 0, "ci95": (0, 0)},
+        "mec": {"delta": 0, "ci95": (0, 0)},
+        "input_tokens": {"delta": -20, "ci95": (-20, -20)},
+    }
 
 
-
-def test_eor_detects_omission_when_exception_overlaps_core() -> None:
-    qa_map = _load_finalized_qa()
-    q171 = qa_map["Q171"]
-    chunks = parse_golden_qa_context(q171.model_dump())
-    by_id = {c.chunk_id: c for c in chunks}
-
-    exc_cid = q171.evidence_spec.exception_chunk_ids[0]
-    assert exc_cid in q171.evidence_spec.core_chunk_ids
-
-    non_exc_ids = [cid for cid in q171.evidence_spec.required_chunk_ids if cid != exc_cid]
-    partial_prompt = _format_legal_prompt_builder_style(
-        q171.question,
-        [(chunks[0].law_id, chunks[0].article_id, q171.article_title, [by_id[cid] for cid in non_exc_ids])],
-    )
-    probe_miss = evaluate_prompt_preservation(
-        partial_prompt, q171, by_id, policy_name="B0", selected_chunk_ids=non_exc_ids
-    )
-    assert probe_miss.exception_omission is True
-    assert probe_miss.cer < 1.0
-
-    full_prompt = (
-        f"[CĂN CỨ PHÁP LÝ]\n--- TÀI LIỆU #1 [Văn bản: {chunks[0].law_id} | Điều {chunks[0].article_id}] ---\n"
-        + "\n".join(by_id[cid].text for cid in q171.evidence_spec.required_chunk_ids)
-        + f"\n\n[CÂU HỎI PHÁP LÝ]\n{q171.question}"
-    )
-    probe_hit = evaluate_prompt_preservation(
-        full_prompt,
-        q171,
-        by_id,
-        policy_name="B1",
-        selected_chunk_ids=q171.evidence_spec.required_chunk_ids,
-    )
-    assert probe_hit.exception_omission is False
-    assert probe_hit.cer == 1.0
-
-    q001 = qa_map["Q001"]
-    q001_chunks = parse_golden_qa_context(q001.model_dump())
-    q001_prompt = _format_legal_prompt_builder_style(
-        q001.question,
-        [(q001_chunks[0].law_id, q001_chunks[0].article_id, q001.article_title, q001_chunks)],
-    )
-    probe_none = evaluate_prompt_preservation(q001_prompt, q001, {c.chunk_id: c for c in q001_chunks})
-    assert probe_none.exception_omission is None
-
-    overlap_parent_item = q001.model_copy(
-        update={
-            "evidence_spec": q001.evidence_spec.model_copy(
-                update={"parent_scope_chunk_ids": list(q001.evidence_spec.core_chunk_ids)}
-            )
-        }
-    )
-    probe_parent_miss = evaluate_prompt_preservation(
-        q001_prompt, overlap_parent_item, {c.chunk_id: c for c in q001_chunks}, selected_chunk_ids=[]
-    )
-    assert probe_parent_miss.parent_scope_recall == 0.0
+@pytest.mark.parametrize("bad_id", ["", "Q1", "Q3"])
+def test_report_rejects_invalid_qids(bad_id):
+    rows = records()
+    rows["B0"][1]["qid"] = bad_id
+    with pytest.raises(ValueError, match="qid"):
+        paired_statistics(rows, 100)
 
 
-def test_summarize_policy_by_tag_includes_depends_on_parent() -> None:
-    qa_map = _load_finalized_qa()
-    selected = [qa_map[qid] for qid in ("Q001", "Q002", "Q006")]
-    pairs = [(it, parse_golden_qa_context(it.model_dump())) for it in selected]
-    kb_by_id = {c.chunk_id: c for _, chs in pairs for c in chs}
-
-    rows_b0 = []
-    rows_b1 = []
-    for item, chs in pairs:
-        prompt = (
-            f"[CĂN CỨ PHÁP LÝ]\n--- TÀI LIỆU #1 [Văn bản: {chs[0].law_id} | Điều {chs[0].article_id}] ---\n"
-            + "\n".join(c.text for c in chs)
-        )
-        rows_b0.append(score_request(item, EvalRequestInput(
-            qid=item.id, policy_name="B0", prompt_text=prompt, model_answer="", input_tokens_total=400, context_tokens=250
-        ), kb_by_id))
-        rows_b1.append(score_request(item, EvalRequestInput(
-            qid=item.id, policy_name="B1", prompt_text=prompt, model_answer="", input_tokens_total=300, context_tokens=150
-        ), kb_by_id))
-
-    assert [r.depends_on_parent for r in rows_b1] == [False, True, True]
-    summary = summarize_policy(rows_b1, baseline_rows=rows_b0)
-    assert "depends_on_parent" in summary["by_tag"]
-    dep_sub = summary["by_tag"]["depends_on_parent"]
-    assert dep_sub["n"] == 2
-    assert dep_sub["parent_scope_recall"] == 1.0
-    assert dep_sub["token_saving_rate"] == 0.25
+def test_diagnostics_scope_and_denominators():
+    rows = [
+        dict(input_tokens=10, context_tokens=5, parent_scope_recall=None, exception_omission=True,
+             empty_context=True, overflow_tokens=0, escalated=True),
+        dict(input_tokens=20, context_tokens=15, parent_scope_recall=0.5, exception_omission=False,
+             empty_context=False, overflow_tokens=2, escalated=False),
+        dict(input_tokens=15, context_tokens=10, parent_scope_recall=None, exception_omission=None,
+             empty_context=False, overflow_tokens=0, escalated=False),
+    ]
+    summary = diagnostics(rows, 20)
+    assert summary["n_exception"] == 2 and summary["n_omitted"] == 1 and summary["eor"] == 0.5
+    assert summary["n_parent"] == 1 and summary["parent_scope_recall"] == 0.5
+    assert summary["token_saving_rate"] == 0.25
+    assert summary["mean_overflow_tokens"] == 2
+    for key in ("empty_context_rate", "overflow_rate", "escalation_rate"):
+        assert summary[key] == 0.33333
+    assert summary["insufficient_rate"] is None

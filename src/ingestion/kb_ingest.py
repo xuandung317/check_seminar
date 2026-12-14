@@ -20,7 +20,7 @@ from typing import Any, Protocol
 import yaml
 from qdrant_client.http import models
 
-from src.ingestion.config import BASE_DIR, IngestionConfig
+from src.ingestion.config import BASE_DIR, IngestionConfig, load_vector_config
 from src.ingestion.embedder import HybridEmbedder
 from src.ingestion.qdrant_manager import QdrantManager
 from src.kb.build import build_kb
@@ -49,11 +49,8 @@ def load_index_config(path: Path) -> tuple[KBConfig, IngestionConfig, dict[str, 
     khoá lạ hoặc thiếu trường bắt buộc → `TypeError`; thiếu `seed`/`dense_batch_syllables` → `KeyError`.
     Trả về (cấu hình KB, cấu hình index, `{"seed", "dense_batch_syllables"}`).
     """
-    data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    index, embedding = dict(data["index"]), dict(data["embedding"])
-    index.pop("source", None)
-    run = {"seed": int(index.pop("seed")), "dense_batch_syllables": int(embedding.pop("dense_batch_syllables"))}
-    return load_kb_config(path), IngestionConfig(**index, **embedding), run
+    ing_cfg, run = load_vector_config(path)
+    return load_kb_config(path), ing_cfg, run
 
 
 def build_search_text(chunk: KBChunk, by_id: dict[str, KBChunk], header_fields: list[str]) -> str:

@@ -1,29 +1,14 @@
-"""Làm phẳng ứng viên và chấm điểm ưu tiên chứng cứ pháp lý."""
-from __future__ import annotations
+"""Independent B0. Keep the original reranker normalization and first-item overflow.
 
+Baseline B0 độc lập. Giữ nguyên chuẩn hóa điểm reranker và cơ chế tràn (overflow) phần tử đầu tiên.
+"""
 import math
-import re
-import unicodedata
 from typing import Sequence
-
-from src.context_budgeting.config import ContextBudgetConfig
-from src.context_budgeting.legal_cues import extract_legal_cues
-from src.context_budgeting.schemas import ArticleKey, article_key
-from src.kb.schemas import KBChunk
 from src.retrieval.schemas import RetrievedArticle, RetrievedChunk
-
-_WORD_RE = re.compile(r"[a-zà-ỹđ0-9]{2,}", re.IGNORECASE)
-_STOPWORDS = {
-    "của", "và", "các", "theo", "quy", "định", "tại", "đối", "với", "trường", "hợp",
-    "thực", "hiện", "được", "phải", "có", "không", "là", "về", "trong", "khi", "nếu",
-    "thì", "cho", "hoặc", "những", "này", "sau", "đây", "như", "từ", "đến", "trên",
-    "điều", "khoản", "điểm", "nào", "bao", "nhiêu", "thế", "sao", "việc", "người",
-}
-
-
-def tokenize_vi(text: str) -> set[str]:
-    """Tách từ nội dung tiếng Việt dạng chữ thường (NFC), loại bỏ hư từ pháp lý."""
-    return {w for w in _WORD_RE.findall(unicodedata.normalize("NFC", text or "").lower()) if w not in _STOPWORDS}
+from src.legal_common import build_user_prompt
+from .config import FIXED
+from .schemas import ArticleKey, article_key
+from .formatter import count_text_tokens, count_chat_tokens, render_context_blocks
 
 
 def compute_article_affinities(
@@ -52,6 +37,7 @@ def compute_article_affinities(
             out[article_key(a)] = 1.0
         return out
 
+    # Đưa điểm các Điều về cùng thang trọng số, với điểm cao nhất là 1.
     if min_s >= 0.0 and max_s <= 1.0:
         logits = []
         for s in scores:
@@ -86,6 +72,7 @@ def flatten_candidates(
     if not articles_or_chunks:
         return []
     first = articles_or_chunks[0]
+    # Với một Điều hoặc danh sách chunk phẳng, giữ điểm chunk gốc và bỏ trùng ID.
     if not isinstance(first, RetrievedArticle) or len(articles_or_chunks) == 1:
         chunks = first.evidence_chunks if isinstance(first, RetrievedArticle) else articles_or_chunks
         by_cid: dict[str, RetrievedChunk] = {}
@@ -118,47 +105,32 @@ def flatten_candidates(
     return sorted(by_cid.values(), key=lambda c: float(c.score), reverse=True)
 
 
-def score_candidate(
-    query: str,
-    q_tokens: set[str],
-    chunk: KBChunk,
-    ret_norm: float,
-    chunk_lookup: dict[str, KBChunk],
-    config: ContextBudgetConfig,
-) -> float:
-    """Tính điểm ưu tiên dựa trên điểm truy xuất, trùng lặp từ khóa (kèm chunk cha) và tín hiệu pháp lý."""
-    if not config.legal_priority:
-        return ret_norm
+def fixed_top_k(query, articles, tokenizer, budget=FIXED, cap=4096):
+    # Xếp chunk theo điểm giảm dần, dùng thứ tự gốc khi bằng điểm.
+    ranked = sorted(flatten_candidates(articles), key=lambda c: (-c.score, c.order))
+    selected, keys = [], set()
 
-    c_tokens = tokenize_vi(chunk.text)
-    if chunk.parent_id and chunk.parent_id in chunk_lookup:
-        c_tokens |= tokenize_vi(chunk_lookup[chunk.parent_id].text)
-    lex = (len(q_tokens & c_tokens) / max(1, len(q_tokens))) if q_tokens else 0.0
+    def render(chunks):
+        text, _ = render_context_blocks(chunks, hierarchy_grouping=False, score_map={}, include_articles=False)
+        return build_user_prompt(query, text), count_text_tokens(text, tokenizer=tokenizer)
 
-    cues = extract_legal_cues(query, chunk)
-    exc_w = config.weight_exception * (1.5 if cues["query_exception"] else 0.8)
-    pen_w = config.weight_penalty * (1.5 if cues["query_penalty"] else 0.7)
-    return (
-        config.weight_retrieval * ret_norm
-        + config.weight_lexical * lex
-        + (exc_w if cues["has_exception"] else 0.0)
-        + (pen_w if cues["has_penalty"] else 0.0)
-        + (config.weight_obligation if cues["has_obligation"] else 0.0)
-    )
-
-
-def score_candidates(
-    query: str,
-    flat: Sequence[RetrievedChunk],
-    chunk_lookup: dict[str, KBChunk],
-    config: ContextBudgetConfig,
-) -> tuple[dict[str, float], dict[str, float], float]:
-    """Chấm điểm toàn bộ ứng viên phẳng; trả về `(score_map, raw_ret_map, max_ret)`."""
-    max_ret = max(float(c.score) for c in flat) or 1.0
-    q_tokens = tokenize_vi(query)
-    raw_ret_map = {c.chunk_id: float(c.score) for c in flat}
-    score_map = {
-        c.chunk_id: score_candidate(query, q_tokens, c, max(0.0, float(c.score)) / max_ret, chunk_lookup, config)
-        for c in flat
-    }
-    return score_map, raw_ret_map, max_ret
+    prompt, used = render([])
+    for chunk in ranked:
+        key = article_key(chunk)
+        # Chỉ cho phép tối đa ba Điều khác nhau trong phần căn cứ.
+        if key not in keys and len(keys) >= 3:
+            continue
+        trial, cost = render([*selected, chunk])
+        # Chunk đầu được vượt ngân sách căn cứ, mọi prompt đều phải vừa giới hạn đầu vào.
+        if selected and cost > budget:
+            continue
+        if count_chat_tokens(trial, tokenizer=tokenizer) > cap:
+            continue
+        selected.append(chunk)
+        keys.add(key)
+        prompt, used = trial, cost
+        if used >= budget:
+            break
+    if not selected and count_chat_tokens(prompt, tokenizer=tokenizer) > cap:
+        raise ValueError("Empty prompt exceeds input limit")
+    return prompt, [c.chunk_id for c in selected], dict(budget=budget, overflow=used > budget)

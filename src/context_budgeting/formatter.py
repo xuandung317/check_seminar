@@ -107,15 +107,13 @@ def format_article_header(idx: int, chunk: KBChunk) -> str:
     return "\n".join(lines)
 
 
-def _render_article_group(
-    idx: int,
+def _article_group(
     group: Sequence[KBChunk],
     article_score: float,
     score_map: dict[str, float],
-) -> tuple[str, RetrievedArticle]:
+) -> RetrievedArticle:
     rep = group[0]
-    block = f"{format_article_header(idx, rep)}\n" + "\n".join(format_chunk_line(c) for c in group)
-    article = RetrievedArticle(
+    return RetrievedArticle(
         law_id=rep.law_id,
         article_id=rep.article_id,
         article_title=rep.article_title,
@@ -128,7 +126,6 @@ def _render_article_group(
             for c in group
         ],
     )
-    return block, article
 
 
 def render_context_blocks(
@@ -136,8 +133,14 @@ def render_context_blocks(
     *,
     hierarchy_grouping: bool,
     score_map: dict[str, float],
+    include_articles: bool = True,
 ) -> tuple[str, list[RetrievedArticle]]:
-    """Render nội dung `[CĂN CỨ PHÁP LÝ]` theo nhóm cây Điều→Khoản→Điểm hoặc phẳng."""
+    """Chia các chunk thành khối và dựng toàn bộ phần căn cứ pháp lý.
+    Khi bật gom nhóm, các chunk cùng văn bản và cùng Điều dùng chung một khối.
+    Khi tắt, mỗi chunk tạo một khối riêng.
+    Trả về văn bản căn cứ và danh sách RetrievedArticle tương ứng.
+    Khi chỉ đo token, include_articles=False bỏ qua việc dựng model và trả danh sách rỗng.
+    """
     if not chunks:
         return EMPTY_CONTEXT_TEXT, []
 
@@ -155,5 +158,9 @@ def render_context_blocks(
     else:
         groups = [([c], float(score_map.get(c.chunk_id, 0.0))) for c in chunks]
 
-    rendered = [_render_article_group(i, grp, sc, score_map) for i, (grp, sc) in enumerate(groups, start=1)]
-    return "\n\n".join(blk for blk, _ in rendered), [art for _, art in rendered]
+    blocks = [
+        "\n".join([format_article_header(i, group[0]), *(format_chunk_line(c) for c in group)])
+        for i, (group, _) in enumerate(groups, start=1)
+    ]
+    articles = [_article_group(group, score, score_map) for group, score in groups] if include_articles else []
+    return "\n\n".join(blocks), articles

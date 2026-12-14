@@ -1,0 +1,13 @@
+index_config: configs/kb_v3.yaml
+
+retrieval:
+  top_k_chunks: 40
+  top_k_articles: 5
+  fusion_mode: rrf
+  rrf_k: 60
+  aggregation_strategy: max
+  enable_reranker: true
+  reranker_model_name: BAAI/bge-reranker-v2-m3
+  reranker_batch_size: 16
+  rerank_top_n: 20
+

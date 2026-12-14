@@ -4,7 +4,7 @@ from typing import Any, Dict, Tuple
 
 import yaml
 
-from src.ingestion.config import IngestionConfig
+from src.ingestion.config import IngestionConfig, load_vector_config
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -41,8 +41,7 @@ def load_retrieval_config(path: Path) -> Tuple[RetrievalConfig, IngestionConfig,
     Cấu hình index (collection, model mã hoá, Qdrant) đọc từ file `index_config` để câu hỏi được mã hoá
     đúng như lúc nạp. File thiếu → FileNotFoundError; khoá lạ hoặc thiếu trong `retrieval:` → TypeError.
     """
-    from src.ingestion.kb_ingest import load_index_config  # import muộn: kb_ingest kéo theo src.kb
-
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    _, ing_cfg, _ = load_index_config(repo_path(data["index_config"]))
+    # Chỉ cần corpus gốc khi xây dựng chỉ mục.
+    ing_cfg, _ = load_vector_config(repo_path(data["index_config"]))
     return RetrievalConfig(**data["retrieval"]), ing_cfg, data

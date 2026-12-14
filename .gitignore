@@ -37,6 +37,9 @@ dist/
 .ingestion_checkpoint.json
 :memory:.ses
 data/
+!/data/
+/data/*
+!/data/golden_qa_annotated_500.json
 qdrant_storage/
 
 # Model and ML artifacts

@@ -3,6 +3,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+import yaml
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 
@@ -54,3 +56,12 @@ class IngestionConfig:
         if self.qdrant_storage_path:
             return {"path": self.qdrant_storage_path}
         raise RuntimeError("Chưa chỉ định Qdrant: đặt QDRANT_URL (server) hoặc QDRANT_STORAGE_PATH (chạy trong process)")
+
+
+def load_vector_config(path: Path) -> tuple[IngestionConfig, dict[str, int]]:
+    """Đọc cấu hình chỉ mục và mô hình mã hóa dùng chung khi nạp và truy xuất."""
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    index, embedding = dict(data["index"]), dict(data["embedding"])
+    index.pop("source", None)
+    run = {"seed": int(index.pop("seed")), "dense_batch_syllables": int(embedding.pop("dense_batch_syllables"))}
+    return IngestionConfig(**index, **embedding), run

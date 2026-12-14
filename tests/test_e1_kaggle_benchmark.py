@@ -1,242 +1,282 @@
-"""Offline tests for E1 pool export, calibration and context evaluation."""
-from __future__ import annotations
-
+"""Golden QA, chia tập theo điều luật, pool truy xuất và đánh giá E1/E2 offline."""
+import csv
 import json
+from collections import Counter
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
 
-from script.run_e1_e2_context_probe import load_frozen_pools
-from script.run_e1_kaggle_benchmark import (
-    calibrate_qwen_budgets_on_dev,
-    export_frozen_pools,
-)
-from src.evaluation.policy_eval import evaluate_policy_suite
-from src.evaluation.schemas import (
-    AnnotatedGoldenQAItem,
-    EvidenceSpec,
-    ExpectedClaim,
-    LegalCitationRef,
-    QATags,
-    RelevantArticleRef,
-)
-from src.kb.schemas import KBChunk
-from src.retrieval.schemas import RetrievalResult, RetrievedArticle, RetrievedChunk
+import pytest
+import torch
+
+from script import run_ascp, split_vit5
+from script.split_vit5 import GOLDEN_QA, stratum
+from src.context_budgeting.config import ROUTED
+from src.context_budgeting.vit5 import ViT5Router, file_hash
+from src.evaluation.data_io import append_jsonl, load_frozen_pools, load_qa_items, read_jsonl_map
+from src.evaluation.retrieval_pool import _config_hash, export_frozen_pools
+from src.evaluation.schemas import AnnotatedGoldenQAItem, EvidenceSpec
+from src.retrieval.schemas import RetrievalResult
+from tests.test_improvement2_common import WordTokenizer, article, clause, make_chunk
 
 
-def test_legacy_frozen_pool_never_exposes_gold_chunks_to_budgeter(tmp_path: Path) -> None:
-    items, articles_by_q, _ = _sample_items_and_kb()
-    item = items[0]
-    path = tmp_path / "legacy_pools.json"
-    path.write_text(json.dumps({item.id: {"articles": [a.model_dump() for a in articles_by_q[item.question]]}}, ensure_ascii=False), encoding="utf-8")
-
-    _, budgeter_kb, eval_kb = load_frozen_pools(path, [item])[item.id]
-    parent_id = item.evidence_spec.parent_scope_chunk_ids[0]
-    exception_id = item.evidence_spec.exception_chunk_ids[0]
-    assert parent_id not in budgeter_kb and exception_id not in budgeter_kb
-    assert parent_id in eval_kb and exception_id in eval_kb
+BENCHMARK = Path(__file__).resolve().parents[1] / "script" / "golden_qa_benchmark_500.json"
+ANNOTATIONS = {"difficulty", "tags", "evidence_spec", "expected_citations", "expected_claims"}
 
 
+def test_annotated_qa_preserves_benchmark_fields():
+    original = json.loads(BENCHMARK.read_text(encoding="utf-8"))
+    annotated = json.loads(GOLDEN_QA.read_text(encoding="utf-8"))
+    by_id = {row["id"]: row for row in original}
+    assert len(original) == len(by_id) == len(annotated) == 500
+    assert {row["id"] for row in annotated} == by_id.keys()
+    for row in annotated:
+        source = by_id[row["id"]]
+        assert row.keys() == source.keys() | ANNOTATIONS, row["id"]
+        for field, value in source.items():
+            assert row[field] == value, (row["id"], field)
 
-def _sample_items_and_kb() -> tuple[list[AnnotatedGoldenQAItem], dict[str, list[RetrievedArticle]], dict[str, dict[str, KBChunk]]]:
-    parent_1 = KBChunk(
-        chunk_id="100/2019/nđ-cp::d5::k3",
-        kind="clause",
-        law_id="100/2019/nđ-cp",
-        article_id="5",
-        article_title="Xử phạt người điều khiển xe ô tô",
-        clause_no=3,
-        point_label=None,
-        parent_id=None,
-        order=1,
-        article_n_chunks=3,
-        text="3. Phạt tiền từ 800.000 đồng đến 1.000.000 đồng đối với người điều khiển xe ô tô thực hiện hành vi:",
-        year=2019,
-        doc_type="Nghị định",
-        dept=[],
-    )
-    point_1 = RetrievedChunk(
-        **parent_1.model_dump(exclude={"chunk_id", "kind", "point_label", "parent_id", "order", "text"}),
-        chunk_id="100/2019/nđ-cp::d5::k3::pa",
-        kind="point",
-        point_label="a",
-        parent_id=parent_1.chunk_id,
-        order=2,
-        text="a) Chuyển làn đường không đúng nơi cho phép hoặc không có tín hiệu báo trước.",
-        score=0.92,
-    )
-    exc_1 = KBChunk(
-        **parent_1.model_dump(exclude={"chunk_id", "kind", "point_label", "parent_id", "order", "text"}),
-        chunk_id="100/2019/nđ-cp::d5::k3::pc",
-        kind="point",
-        point_label="c",
-        parent_id=parent_1.chunk_id,
-        order=3,
-        text="c) Trừ trường hợp xe ưu tiên đang đi làm nhiệm vụ khẩn cấp theo quy định.",
-    )
-    clause_2 = RetrievedChunk(
-        chunk_id="91/2015/qh13::d328::k1",
-        kind="clause",
-        law_id="91/2015/qh13",
-        article_id="328",
-        article_title="Đặt cọc",
-        clause_no=1,
-        point_label=None,
-        parent_id=None,
-        order=1,
-        article_n_chunks=1,
-        text="1. Đặt cọc là việc một bên giao cho bên kia một khoản tiền hoặc tài sản có giá trị khác trong một thời hạn.",
-        year=2015,
-        doc_type="Bộ luật",
-        dept=[],
-        score=0.95,
-    )
 
-    q1 = AnnotatedGoldenQAItem(
-        id="Q_KAG_1",
-        question="Chuyển làn đường không có tín hiệu báo trước phạt bao nhiêu và trừ trường hợp nào?",
-        ground_truth_law_id="100/2019/nđ-cp",
-        ground_truth_article_id="5",
-        relevant_articles=[RelevantArticleRef(law_id="100/2019/nđ-cp", article_id="5")],
-        context=(
-            "Căn cứ pháp lý: [Văn bản: 100/2019/nđ-cp, Điều 5] - Xử phạt người điều khiển xe ô tô\n"
-            f"Nội dung điều luật: {parent_1.text}\n{point_1.text}\n{exc_1.text}"
-        ),
-        golden_answer="Phạt tiền từ 800.000 đồng đến 1.000.000 đồng theo Điểm a Khoản 3 Điều 5 Nghị định 100/2019/NĐ-CP, trừ trường hợp xe ưu tiên.",
-        split="test",
-        difficulty="hard",
-        tags=QATags(has_exception=True, depends_on_parent=True),
-        evidence_spec=EvidenceSpec(
-            core_chunk_ids=[point_1.chunk_id],
-            parent_scope_chunk_ids=[parent_1.chunk_id],
-            exception_chunk_ids=[exc_1.chunk_id],
-        ),
-        expected_citations=[
-            LegalCitationRef(law_id="100/2019/nđ-cp", article_id="5", clause_no=3, point_label="a", level="point")
-        ],
-        expected_claims=[
-            ExpectedClaim(claim_id="C1", text="Phạt tiền từ 800.000 đồng đến 1.000.000 đồng", is_required=True),
-            ExpectedClaim(claim_id="C2", text="Trừ trường hợp xe ưu tiên đang đi làm nhiệm vụ khẩn cấp", is_required=True, is_exception=True),
-        ],
-    )
-    q2 = AnnotatedGoldenQAItem(
-        id="Q_KAG_2",
-        question="Đặt cọc là gì?",
-        ground_truth_law_id="91/2015/qh13",
-        ground_truth_article_id="328",
-        relevant_articles=[RelevantArticleRef(law_id="91/2015/qh13", article_id="328")],
-        context=(
-            "Căn cứ pháp lý: [Văn bản: 91/2015/qh13, Điều 328] - Đặt cọc\n"
-            f"Nội dung điều luật: {clause_2.text}"
-        ),
-        golden_answer="Đặt cọc là việc một bên giao khoản tiền hoặc tài sản có giá trị khác theo Khoản 1 Điều 328 Bộ luật 91/2015/QH13.",
-        split="test",
-        difficulty="easy",
-        tags=QATags(),
-        evidence_spec=EvidenceSpec(core_chunk_ids=[clause_2.chunk_id]),
-        expected_citations=[LegalCitationRef(law_id="91/2015/qh13", article_id="328", clause_no=1, level="clause")],
-        expected_claims=[
-            ExpectedClaim(claim_id="C1", text="Đặt cọc là việc một bên giao khoản tiền hoặc tài sản có giá trị khác", is_required=True),
-        ],
-    )
+@pytest.fixture(scope="module")
+def golden_items():
+    return {item.id: item for item in load_qa_items(GOLDEN_QA)}
 
-    art1 = RetrievedArticle(
-        law_id="100/2019/nđ-cp",
-        article_id="5",
-        article_title="Xử phạt người điều khiển xe ô tô",
-        score=0.92,
-        evidence_chunks=[point_1],  # Parent & exception intentionally omitted from top-k chunks -> fetched via kb_chunks!
-    )
-    art2 = RetrievedArticle(
-        law_id="91/2015/qh13",
-        article_id="328",
-        article_title="Đặt cọc",
-        score=0.95,
-        evidence_chunks=[clause_2],
-    )
-    articles_by_q = {q1.question: [art1], q2.question: [art2]}
-    kb_by_art = {
-        ("100/2019/nđ-cp", "5"): {parent_1.chunk_id: parent_1, point_1.chunk_id: point_1, exc_1.chunk_id: exc_1},
-        ("91/2015/qh13", "328"): {clause_2.chunk_id: clause_2},
+
+def test_expected_claims_reference_valid_evidence(golden_items):
+    for item in golden_items.values():
+        claims = item.expected_claims
+        assert any(c.is_required for c in claims), item.id
+        assert len({c.claim_id for c in claims}) == len(claims), item.id
+        candidates = set(item.evidence_spec.candidate_chunk_ids)
+        required = set(item.evidence_spec.required_chunk_ids)
+        assert required <= candidates, item.id
+        assert item.tags.exceeds_3_chunks == (len(required) > 3), item.id
+        for claim in claims:
+            key = (item.id, claim.claim_id)
+            evidence = set(claim.supporting_chunk_ids)
+            assert bool(evidence) == (claim.evidence_status == "matched"), key
+            assert evidence <= (required if claim.is_required else candidates), key
+
+
+def test_reviewed_annotations_keep_scope_and_evidence(golden_items):
+    assert golden_items["Q004"].expected_claims[1].claim_category == "required_abstention"
+    assert golden_items["Q102"].tags.has_penalty
+    claims = {
+        (item.id, claim.claim_id): claim
+        for item in golden_items.values()
+        for claim in item.expected_claims
     }
-    return [q1, q2], articles_by_q, kb_by_art
+    assert claims["Q092", "C3"].supporting_chunk_ids == ["20/2012/qh13::d1::k4::o85"]
+    assert "100/2019/nđ-cp::d5::k7::pc" in claims["Q457", "C1"].supporting_chunk_ids
+    for key in [("Q011", "C4"), ("Q096", "C3"), ("Q212", "C4")]:
+        assert claims[key].claim_category == "optional_grounded", key
+    assert claims["Q011", "C2"].is_required
+    assert claims["Q212", "C3"].is_required
 
 
-class _FakeSubwordTokenizer:
-    """Deterministic subword tokenizer (~1.5x word_estimate) mimicking Qwen HF tokenizer API."""
+def test_golden_split_separates_articles(tmp_path, monkeypatch):
+    monkeypatch.setattr(split_vit5, "DATA", tmp_path)
+    split_vit5.make_split()
+    ids, articles = set(), set()
+    for split, size in (("train", 350), ("validation", 50), ("test", 100)):
+        path = tmp_path / f"{split}.json"
+        items = load_qa_items(path)
+        assert len(items) == size and all(q.split == split for q in items)
+        assert Counter(stratum(q.model_dump()) for q in items) == dict(enumerate(split_vit5.TARGET[split]))
+        keys = {(q.ground_truth_law_id, q.ground_truth_article_id) for q in items}
+        assert articles.isdisjoint(keys)
+        articles.update(keys)
+        ids.update(q.id for q in items)
+    assert len(ids) == 500 and len(articles) == 430
 
-    def __call__(self, text: str, add_special_tokens: bool = False, **kwargs: Any) -> dict[str, list[int]]:
-        n = max(0, int(round(len((text or "").split()) * 1.5)))
-        return {"input_ids": list(range(n))}
+
+def test_split_does_not_relabel_medium_exception_as_hard():
+    with pytest.raises(ValueError, match="difficulty"):
+        stratum(dict(id="Q", difficulty="medium", tags={"has_exception": True}))
 
 
-
-def test_e1_three_step_pipeline_and_resume(tmp_path: Path) -> None:
-    items, articles_by_q, kb_by_art = _sample_items_and_kb()
-    tok = _FakeSubwordTokenizer()
-
-    # 1. Export frozen pools + verify resume skips already-exported qids + zero gold leakage
-    search_calls: list[str] = []
-
-    class _FakeRetrievalPipeline:
-        def search(self, query: str, top_k: int = 4) -> RetrievalResult:
-            search_calls.append(query)
-            arts = articles_by_q[query][:top_k]
-            return RetrievalResult(
-                query=query,
-                total_chunks_retrieved=len(arts),
-                articles=arts,
-                latency_ms=12.5,
-                embedding_ms=3.0,
-                qdrant_ms=7.0,
-                aggregation_ms=2.5,
-            )
-
-        def fetch_article_chunks(self, articles: list[RetrievedArticle]) -> dict[str, KBChunk]:
-            out: dict[str, KBChunk] = {}
-            for a in articles:
-                out.update(kb_by_art.get((a.law_id, a.article_id), {}))
-            return out
-
-    pools_json = tmp_path / "frozen_pools.json"
-    # Export first item only, then resume for both items
-    export_frozen_pools(items[:1], pools_json, retrieval_pipeline=_FakeRetrievalPipeline(), top_k_articles=4)
-    assert len(search_calls) == 1
-    summary_exp = export_frozen_pools(items, pools_json, retrieval_pipeline=_FakeRetrievalPipeline(), top_k_articles=4)
-    assert len(search_calls) == 2  # Q_KAG_1 resumed from checkpoint, only Q_KAG_2 queried!
-    assert summary_exp["e0_article_hit_rate"] == 1.0
-
-    loaded_pools = load_frozen_pools(pools_json, items)
-    assert len(loaded_pools["Q_KAG_1"]) == 3  # (cands, budgeter_kb_by_id, eval_kb_by_id)
-    assert "100/2019/nđ-cp::d5::k3" in loaded_pools["Q_KAG_1"][1]
-    assert "100/2019/nđ-cp::d5::k3::pc" in loaded_pools["Q_KAG_1"][1]
-
-    # 2. Dev calibration check
-    cal = calibrate_qwen_budgets_on_dev(items, tokenizer=tok, pools=loaded_pools)
-    assert 1.3 <= cal["token_to_word_ratio_median"] <= 1.7
-    assert cal["recommended_qwen_budgets"]["fixed"] > 460
-
-    # 3. Evaluate B0/B1/B2 using the same frozen pools and calibrated budgets.
-    recommended = cal["recommended_qwen_budgets"]
-    report = evaluate_policy_suite(
-        items, ["B0", "B1", "B2"], pools=loaded_pools, tokenizer=tok,
-        fixed_context_tokens=recommended["fixed"], adaptive_budgets=recommended["adaptive"],
-        n_resamples=50,
+@pytest.fixture
+def retrieval():
+    key = "100/2019/nđ-cp::d5::k3"
+    parent = clause(key, "3. Phạt tiền đối với các hành vi sau:", .1, 3)
+    point = make_chunk(key + "::pa", "a) Chuyển làn thiếu tín hiệu.", .9, parent_id=key, order=2)
+    exc = make_chunk(key + "::pc", "c) Trừ trường hợp xe ưu tiên.", .1,
+                     point_label="c", parent_id=key, order=3)
+    item = AnnotatedGoldenQAItem(
+        id="Q1", question="Chuyển làn bị phạt bao nhiêu và trừ trường hợp nào?",
+        ground_truth_law_id=point.law_id, ground_truth_article_id="5",
+        relevant_articles=[dict(law_id=point.law_id, article_id="5")],
+        context=f"Căn cứ pháp lý: [Văn bản: {point.law_id}, Điều 5] - Xử phạt\n"
+                f"Nội dung điều luật: {parent.text}\n{point.text}\n{exc.text}",
+        tags=dict(has_exception=True, depends_on_parent=True), difficulty="hard",
+        evidence_spec=EvidenceSpec(core_chunk_ids=[point.chunk_id], parent_scope_chunk_ids=[key],
+                                   exception_chunk_ids=[exc.chunk_id]),
     )
-    assert report["n_questions"] == 2
-    assert set(report["summaries"]) == {"B0", "B1", "B2"}
-    assert report["benchmark_readiness"]["pool_source"] == "frozen_e0_pools"
-    assert report["benchmark_readiness"]["mode"] == "real_e0_context_eval"
-    assert report["comparisons"]["RQ3_non_inferiority"]["proxy_only"] is True
+    calls = []
+
+    def search(query, top_k):
+        calls.append(query)
+        return RetrievalResult(query=query, articles=[article(point)], total_chunks_retrieved=1,
+                               embedding_ms=1, qdrant_ms=2, aggregation_ms=1)
+
+    pipeline = SimpleNamespace(
+        config={"reranker_model_name": "test"}, search=search,
+        fetch_article_chunks=lambda _: {c.chunk_id: c for c in (parent, point, exc)},
+    )
+    second = item.model_copy(update={"id": "Q2", "question": "Ngoại lệ nào áp dụng khi chuyển làn?"})
+    return [item, second], pipeline, calls
 
 
+@pytest.mark.parametrize("legacy", [True, False])
+def test_gold_never_enters_candidate_pool(tmp_path, retrieval, legacy):
+    items, pipeline, _ = retrieval
+    q = items[0]
+    hit = pipeline.search(q.question, 1).articles[0]
+    entry = [hit.evidence_chunks[0].model_dump()] if legacy else {"articles": [hit.model_dump()]}
+    path = tmp_path / "pool.json"
+    path.write_text(json.dumps({q.id: entry}), encoding="utf8")
+    _, kb, gold = load_frozen_pools(path, [q])[q.id]
+    assert set(kb) == set(q.evidence_spec.core_chunk_ids)
+    assert set(gold) == set(q.evidence_spec.required_chunk_ids)
 
-def test_kaggle_e1_notebook_is_valid_nbformat() -> None:
-    nb_path = Path(__file__).resolve().parents[1] / "notebook" / "run_e1_final_benchmark_kaggle.ipynb"
-    assert nb_path.exists()
-    data = json.loads(nb_path.read_text(encoding="utf-8"))
-    assert data["nbformat"] == 4
-    assert len(data["cells"]) >= 10
-    full_src = "\n".join("".join(c.get("source", [])) for c in data["cells"])
-    for stage in ("export-pools", "calibrate-budgets", "run_e1_e2_context_probe"):
-        assert stage in full_src
-    assert "RUN_GENERATION" not in full_src
+
+def test_duplicate_qa_ids(tmp_path, retrieval):
+    items, pipeline, calls = retrieval
+    duplicates = [items[0], items[0]]
+    path = tmp_path / "qa.json"
+    path.write_text(json.dumps([q.model_dump() for q in duplicates]), encoding="utf8")
+    with pytest.raises(ValueError, match="qid"):
+        load_qa_items(path)
+    with pytest.raises(ValueError, match="qid"):
+        export_frozen_pools(duplicates, path, retrieval_pipeline=pipeline)
+    assert not calls
+
+
+def test_reject_stale_checkpoint_before_new_queries(tmp_path, retrieval):
+    items, pipeline, calls = retrieval
+    path = tmp_path / "pool.json"
+    export_frozen_pools(items[1:], path, retrieval_pipeline=pipeline)
+    saved = path.read_bytes()
+    with pytest.raises(ValueError, match="top_k_articles"):
+        export_frozen_pools(items, path, retrieval_pipeline=pipeline, top_k_articles=4)
+    changed = items[1].model_copy(update={"question": "Câu khác"})
+    with pytest.raises(ValueError, match=changed.id):
+        export_frozen_pools([items[0], changed], path, retrieval_pipeline=pipeline)
+    pipeline.config["reranker_model_name"] = "another"
+    with pytest.raises(ValueError, match="checkpoint"):
+        export_frozen_pools(items, path, retrieval_pipeline=pipeline)
+    assert len(calls) == 1 and path.read_bytes() == saved
+
+
+def test_resume_after_partial_write(tmp_path, retrieval):
+    items, pipeline, calls = retrieval
+    path = tmp_path / "pool.json"
+    checkpoint = path.with_suffix(".checkpoint.jsonl")
+    export_frozen_pools(items[:1], path, retrieval_pipeline=pipeline)
+    append_jsonl(checkpoint, {"qid": "unrelated"})
+    tail = b'{"qid":"Q2","question":"\xc4'
+    with checkpoint.open("ab") as f:
+        f.write(tail)
+    summary = export_frozen_pools(items, path, retrieval_pipeline=pipeline, progress_every=1)
+    assert calls == [q.question for q in items]
+    assert summary["e0_article_recall_at_k"] == 1
+    assert next(tmp_path.glob("*.partial")).read_bytes() == tail
+    assert len(read_jsonl_map(checkpoint)) == 3
+    assert list(json.loads(path.read_bytes())) == [q.id for q in items]
+
+
+def test_jsonl_separator_and_corruption(tmp_path):
+    path = tmp_path / "rows.jsonl"
+    path.write_bytes(b'{"qid":"A"}')
+    append_jsonl(path, {"qid": "B"})
+    assert list(read_jsonl_map(path)) == ["A", "B"]
+    append_jsonl(path, {"qid": "A", "question": "other"})
+    with pytest.raises(ValueError, match="A"):
+        read_jsonl_map(path)
+    broken = b'{"qid":"A"}\n{"qid":\n{"qid":"C"}\n'
+    path.write_bytes(broken)
+    with pytest.raises(ValueError, match="2"):
+        read_jsonl_map(path, repair_tail=True)
+    assert path.read_bytes() == broken
+
+
+def test_pool_question_and_evidence_integrity(tmp_path, retrieval):
+    items, pipeline, _ = retrieval
+    q = items[1]
+    path = tmp_path / "pool.json"
+    chunk = pipeline.search(q.question, 1).articles[0].evidence_chunks[0].model_dump()
+    entry = {"qid": q.id, "chunks": [chunk]}
+    for bad in ([entry, entry], {q.id: dict(entry, qid="wrong")}, {q.id: dict(entry, question="wrong")}):
+        path.write_text(json.dumps(bad), encoding="utf8")
+        with pytest.raises(ValueError, match=q.id):
+            load_frozen_pools(path, [q])
+    path.write_text(json.dumps({q.id: entry}), encoding="utf8")
+    with pytest.raises(ValueError, match=chunk["chunk_id"]):
+        load_frozen_pools(path, [q.model_copy(update={"context": ""})])
+    chunk["text"] = "Nội dung khác bản chuẩn."
+    path.write_text(json.dumps({q.id: entry}), encoding="utf8")
+    with pytest.raises(ValueError, match=chunk["chunk_id"]):
+        load_frozen_pools(path, [q])
+
+
+def test_hash_checks_index_but_ignores_connection_secrets():
+    index = SimpleNamespace(hnsw_m=16, qdrant_api_key="test")
+    pipeline = SimpleNamespace(config={}, retriever=SimpleNamespace(ing_cfg=index))
+    before = _config_hash(pipeline)
+    index.qdrant_api_key = "other"
+    assert before == _config_hash(pipeline)
+    index.hnsw_m = 32
+    assert before != _config_hash(pipeline)
+
+
+def test_export_to_e1_e2_and_reject_changed_pool(tmp_path, retrieval, monkeypatch):
+    items, pipeline, _ = retrieval
+    pool_path = tmp_path / "pool.json"
+    export_frozen_pools(items, pool_path, retrieval_pipeline=pipeline)
+    (tmp_path / "test.json").write_text(json.dumps([q.model_dump() for q in items]), encoding="utf8")
+    models = tmp_path / "models"
+    models.mkdir()
+    ckpt = models / "vit5.safetensors"
+    ckpt.write_bytes(b"checkpoint")
+    calibration = dict(
+        split="validation", checkpoint_sha256=file_hash(ckpt), pool_sha256=file_hash(pool_path),
+        selected=dict(fixed=1111, budgets=dict(easy=444, medium=555, hard=666)),
+    )
+    (tmp_path / "budget_calibration.json").write_text(json.dumps(calibration), encoding="utf8")
+
+    # Chỉ thay phần nạp mô hình và suy luận. Giữ nguyên select(), probe và report().
+    class OfflineRouter(ViT5Router):
+        def __init__(self, base, checkpoint):
+            pass
+
+        def encode(self, questions):
+            return questions, None
+
+        def probabilities(self, questions, mask):
+            return torch.tensor([[0., 0., 1.] if q == items[0].question else [1., 0., 0.] for q in questions])
+
+    monkeypatch.setattr(run_ascp, "DATA", tmp_path)
+    monkeypatch.setattr(run_ascp, "POOL", pool_path)
+    monkeypatch.setattr(run_ascp, "load_hf_tokenizer", lambda _: WordTokenizer())
+    monkeypatch.setattr(run_ascp, "ViT5Router", OfflineRouter)
+    argv = ["--routers", str(models), "--bootstrap", "5"]
+    run_ascp.main(argv)
+    out = tmp_path / "recalibrated/test"
+
+    def policies(name):
+        return {r["policy"] for r in csv.DictReader((out / name).read_text(encoding="utf8").splitlines())}
+
+    assert policies("E1.csv") == {"B0", "B1", "B2-ViT5"}
+    assert policies("E2.csv") == {*ROUTED, "B1", "B2-no-router"}
+    rows = [json.loads(line) for line in (out / "per_question.jsonl").read_text(encoding="utf8").splitlines()]
+    assert len(rows) == len(items) * (len(ROUTED) + 3)
+    for q in items:
+        by_policy = {r["policy"]: r for r in rows if r["qid"] == q.id}
+        assert by_policy["B0"]["budget"] == 1111
+        assert by_policy["B0"]["mec"] == 0
+        assert by_policy["B2-ViT5"]["budget"] == {"Q1": 666, "Q2": 444}[q.id]
+        assert by_policy["B2-ViT5"]["mec"] == 1
+        assert by_policy["B2-no-exception"]["exception_omission"] is True
+
+    pool_path.write_text("changed", encoding="utf8")
+    with pytest.raises(SystemExit):
+        run_ascp.main(argv)

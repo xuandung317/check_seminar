@@ -1,5 +1,8 @@
-"""Shared legal identifiers and prompt text used across the RAG pipeline."""
+"""Mẫu định danh, hàm chuẩn hóa khóa và văn bản prompt pháp lý dùng chung."""
 from __future__ import annotations
+
+ARTICLE_ID_PATTERN = r"[0-9]+[a-z]?"
+LAW_ID_PATTERN = r"[0-9]+/[0-9]{4}/[A-Za-z0-9À-ỹ\-]+"
 
 
 LEGAL_SYSTEM_PROMPT = (

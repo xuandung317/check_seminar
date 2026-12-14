@@ -1,3 +1,5 @@
+> **Cải tiến 2 · ViT5** — [Hướng dẫn](HUONG_DAN_CAI_TIEN_2.md) · [Kaggle từ chỉ mục KB v3](notebook/run_e1_final_benchmark_kaggle.ipynb) · [Kết quả huấn luyện lại](results/vit5/recalibrated/test/summary.csv) · [Kết quả checkpoint tham chiếu](results/vit5/reference/recalibrated/test/summary.csv)
+
 # ParetoServe — Hệ thống Truy vấn & Hỏi đáp Pháp luật Việt Nam (Legal RAG)
 
 **ParetoServe** là hệ thống truy xuất thông tin pháp lý (Legal Information Retrieval) và hỏi đáp dựa trên tri thức văn bản luật Việt Nam (Legal RAG), được xây dựng chuẩn production trên nền tảng **Qdrant Vector Database**, tối ưu hóa tăng tốc phần cứng cho **Apple Silicon Metal (MPS)**.

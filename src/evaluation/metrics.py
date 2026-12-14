@@ -1,32 +1,26 @@
-"""Automated Improvement 2 per-request metric scoring and stratified policy aggregation."""
+"""Automated Improvement 2 per-request metric scoring and stratified policy aggregation.
+
+Chấm điểm tự động theo từng request cho Improvement 2 và tổng hợp phân tầng theo policy.
+"""
 from __future__ import annotations
 
-import collections
-from typing import Any, Callable, Sequence
+from typing import Any, Sequence
 
 from src.context_budgeting.schemas import article_key
 from src.evaluation.citations import compute_citation_f1, extract_legal_citations
-from src.evaluation.context_probe import DEFAULT_LEGAL_SYSTEM_PROMPT, evaluate_prompt_preservation
 from src.evaluation.schemas import (
     AnnotatedGoldenQAItem,
     EvalRequestInput,
     EvalRequestMetrics,
     PromptPreservationResult,
 )
-from src.evaluation.stats import (
-    bootstrap_ci,
-    compare_policies,
-    evaluate_rq3_non_inferiority,
-    holm_adjust,
-    mcnemar_exact_test,
-    paired_bootstrap_ci,
-    paired_sign_flip_pvalue,
-)
+from src.evaluation.stats import bootstrap_ci, paired_bootstrap_ci
 from src.kb.schemas import KBChunk
 from src.legal_common import normalize_article_key
 
 
 def _article_key_from_chunk_id(chunk_id: str, kb_by_id: dict[str, KBChunk]) -> tuple[str, str] | None:
+    """Xác định văn bản và Điều luật chứa chunk."""
     chunk = kb_by_id.get(chunk_id)
     if chunk is not None:
         return article_key(chunk)
@@ -36,14 +30,12 @@ def _article_key_from_chunk_id(chunk_id: str, kb_by_id: dict[str, KBChunk]) -> t
     return None
 
 
-def compute_pool_chunk_recall(
+def compute_pool_article_recall(
     candidate_chunk_ids: Sequence[str],
     qa_item: AnnotatedGoldenQAItem,
     kb_by_id: dict[str, KBChunk],
 ) -> float | None:
-    """Compute deduplicated gold-article recall from the retrieved chunk pool (before context budgeting)."""
-    if not candidate_chunk_ids:
-        return None
+    """Tính Recall ở cấp Điều từ tập chunk đã truy xuất."""
     gold_articles = {article_key(a) for a in qa_item.relevant_articles}
     if not gold_articles:
         return None
@@ -57,88 +49,61 @@ def compute_candidate_article_recall(
     candidate_articles: Sequence[tuple[str, str]],
     qa_item: AnnotatedGoldenQAItem,
 ) -> float | None:
-    """Compute gold-article recall on candidate articles after aggregation/reranking."""
-    if not candidate_articles:
-        return None
+    """Tính Recall ở cấp Điều sau xếp hạng, trả về None nếu thiếu Điều chuẩn."""
     gold_articles = {article_key(a) for a in qa_item.relevant_articles}
     if not gold_articles:
         return None
     cand_set = {normalize_article_key(l, a) for l, a in candidate_articles}
-    return round(len(gold_articles & cand_set) / len(gold_articles), 4)
-
+    return len(gold_articles & cand_set) / len(gold_articles)
 
 
 def score_request(
     qa_item: AnnotatedGoldenQAItem,
     req_input: EvalRequestInput,
     kb_by_id: dict[str, KBChunk],
-    *,
-    tokenizer: Any | None = None,
-    token_counter: Callable[[str], int] | None = None,
-    system_prompt: str = DEFAULT_LEGAL_SYSTEM_PROMPT,
-    max_length: int = 4096,
-    selected_chunk_ids: Sequence[str] | None = None,
-    preservation: PromptPreservationResult | None = None,
+    preservation: PromptPreservationResult,
 ) -> EvalRequestMetrics:
-    """Compute all Improvement 2 metrics for a single (qa_item, policy_output) pair."""
-    if preservation is None:
-        preservation = evaluate_prompt_preservation(
-            prompt_text=req_input.prompt_text,
-            qa_item=qa_item,
-            kb_by_id=kb_by_id,
-            policy_name=req_input.policy_name,
-            effective_prompt_text=req_input.effective_prompt_text,
-            tokenizer=tokenizer,
-            token_counter=token_counter,
-            system_prompt=system_prompt,
-            max_length=max_length,
-            input_tokens_total=req_input.input_tokens_total,
-            context_tokens=req_input.context_tokens,
-            was_truncated=req_input.was_truncated,
-            selected_chunk_ids=selected_chunk_ids,
-        )
-
-    art_to_laws: dict[str, list[str]] = collections.defaultdict(list)
-    for rel in qa_item.relevant_articles:
-        lid, aid = normalize_article_key(rel.law_id, rel.article_id)
-        if lid not in art_to_laws[aid]:
-            art_to_laws[aid].append(lid)
-
+    """Tính các chỉ số cho một câu hỏi theo từng policy, dùng kết quả bảo toàn ngữ cảnh đã có."""
     default_law = qa_item.relevant_articles[0].law_id.strip().lower() if len(qa_item.relevant_articles) == 1 else None
     pred_citations = extract_legal_citations(
         req_input.model_answer,
         default_law_id=default_law,
-        known_article_to_laws=art_to_laws,
     )
     gold_citations = qa_item.expected_citations
-    art_p, art_r, art_f1 = compute_citation_f1(pred_citations, gold_citations, level="article")
-    gran_p, gran_r, gran_f1 = compute_citation_f1(pred_citations, gold_citations, level="granular")
+    _, _, art_f1 = compute_citation_f1(pred_citations, gold_citations, level="article")
+    _, _, gran_f1 = compute_citation_f1(pred_citations, gold_citations, level="granular")
 
     return EvalRequestMetrics(
+        # Thông tin câu hỏi và policy
         qid=qa_item.id,
         policy_name=req_input.policy_name,
         difficulty=qa_item.difficulty,
         has_exception=qa_item.tags.has_exception,
         is_multi_article=qa_item.tags.is_multi_article,
         depends_on_parent=qa_item.tags.depends_on_parent,
-        pool_chunk_recall=compute_pool_chunk_recall(req_input.candidate_chunk_ids, qa_item, kb_by_id),
-        candidate_article_recall=compute_candidate_article_recall(req_input.candidate_articles, qa_item),
+
+        # Chất lượng truy xuất
+        pool_article_recall=(
+            compute_pool_article_recall(req_input.candidate_chunk_ids, qa_item, kb_by_id)
+            if "candidate_chunk_ids" in req_input.model_fields_set else None
+        ),
+
+        # Bảo toàn ngữ cảnh
         cer=preservation.cer,
         mec=preservation.mec,
         parent_scope_recall=preservation.parent_scope_recall,
         exception_omission=preservation.exception_omission,
+
+        # Số token đầu vào và trạng thái thực thi
         input_tokens_total=preservation.input_tokens_total,
         context_tokens=preservation.context_tokens,
         was_truncated=preservation.was_truncated,
         finish_reason=req_input.finish_reason,
-        prompt_build_ms=req_input.prompt_build_ms,
-        ttft_ms=req_input.ttft_ms,
-        article_citation_precision=art_p,
-        article_citation_recall=art_r,
+
+        # Chất lượng trích dẫn và câu trả lời
         article_citation_f1=art_f1,
-        granular_citation_precision=gran_p,
-        granular_citation_recall=gran_r,
         granular_citation_f1=gran_f1,
+        strict_correctness=req_input.strict_correctness,
     )
 
 
@@ -148,36 +113,43 @@ def _summarize_subset(
     n_resamples: int = 1000,
     seed: int = 42,
 ) -> dict[str, Any]:
+    """Tổng hợp các chỉ số đánh giá trên một nhóm câu hỏi."""
+
     n = len(rows)
     if n == 0:
         return {"n": 0}
 
     out: dict[str, Any] = {
         "n": n,
+        # Tính trung bình và ước lượng khoảng tin cậy 95% bằng bootstrap.
         "cer": bootstrap_ci([r.cer for r in rows], n_resamples, seed).model_dump(),
         "mec": bootstrap_ci([1.0 if r.mec else 0.0 for r in rows], n_resamples, seed).model_dump(),
         "input_tokens_total": bootstrap_ci([float(r.input_tokens_total) for r in rows], n_resamples, seed).model_dump(),
         "context_tokens": bootstrap_ci([float(r.context_tokens) for r in rows], n_resamples, seed).model_dump(),
         "article_citation_f1": bootstrap_ci([r.article_citation_f1 for r in rows], n_resamples, seed).model_dump(),
         "granular_citation_f1": bootstrap_ci([r.granular_citation_f1 for r in rows], n_resamples, seed).model_dump(),
+
+        # Tính tỷ lệ prompt bị cắt và tỷ lệ câu trả lời dừng do giới hạn độ dài.
         "context_truncation_rate": round(sum(r.was_truncated for r in rows) / n, 4),
         "length_stop_rate": round(sum(r.finish_reason == "length" for r in rows) / n, 4),
-        "mean_prompt_build_ms": round(sum(r.prompt_build_ms for r in rows) / n, 2),
     }
 
+    # Chỉ tổng hợp Strict Correctness khi cả nhóm đã được chấm.
+    strict = [float(r.strict_correctness) for r in rows if r.strict_correctness is not None]
+    if len(strict) == n:
+        out["strict_correctness"] = bootstrap_ci(strict, n_resamples, seed).model_dump()
+
+    # Tính tỷ lệ bỏ sót ngoại lệ (EOR) trên nhóm câu hỏi có ngoại lệ.
     exc_rows = [r for r in rows if r.exception_omission is not None]
     out["eor"] = round(sum(1 for r in exc_rows if r.exception_omission) / len(exc_rows), 4) if exc_rows else None
     out["n_exception"] = len(exc_rows)
 
-    for output_name, field_name, digits in (
-        ("parent_scope_recall", "parent_scope_recall", 4),
-        ("pool_chunk_recall", "pool_chunk_recall", 4),
-        ("candidate_article_recall", "candidate_article_recall", 4),
-        ("mean_ttft_ms", "ttft_ms", 2),
-    ):
+    # Tính Recall trung bình cho từng chỉ số, bỏ qua giá trị None.
+    for field_name in ("parent_scope_recall", "pool_article_recall"):
         values = [value for row in rows if (value := getattr(row, field_name)) is not None]
-        out[output_name] = round(sum(values) / len(values), digits) if values else None
+        out[field_name] = round(sum(values) / len(values), 4) if values else None
 
+    # Tính tỷ lệ tiết kiệm token đầu vào so với baseline.
     if baseline_input_tokens and baseline_input_tokens > 0:
         mean_tok = out["input_tokens_total"]["mean"]
         out["token_saving_rate"] = round((baseline_input_tokens - mean_tok) / baseline_input_tokens, 4)
@@ -191,7 +163,10 @@ def summarize_policy(
     n_resamples: int = 1000,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Summarize policy performance overall and stratified by difficulty and exception/multi-article tags."""
+    """Summarize policy performance overall and stratified by difficulty and exception/multi-article tags.
+
+    Tổng hợp hiệu năng của policy trên toàn tập và phân tầng theo độ khó cùng các nhãn ngoại lệ/đa Điều.
+    """
     base_mean = (
         sum(r.input_tokens_total for r in baseline_rows) / len(baseline_rows)
         if baseline_rows
@@ -228,14 +203,9 @@ def summarize_policy(
 
 __all__ = [
     "bootstrap_ci",
-    "compare_policies",
     "compute_candidate_article_recall",
-    "compute_pool_chunk_recall",
-    "evaluate_rq3_non_inferiority",
-    "holm_adjust",
-    "mcnemar_exact_test",
+    "compute_pool_article_recall",
     "paired_bootstrap_ci",
-    "paired_sign_flip_pvalue",
     "score_request",
     "summarize_policy",
 ]

@@ -1,67 +1,106 @@
-"""Display context-budgeting evaluation reports."""
-from __future__ import annotations
+"""Paired E1 and E2 reports from one row per policy and question.
 
-from typing import Any
+Tạo báo cáo bắt cặp E1 và E2 từ bảng kết quả một dòng cho mỗi cặp `(policy, question)`.
+"""
+import csv
+import json
+from pathlib import Path
+from statistics import mean
+from src.context_budgeting.config import BUDGETS, LEVELS, ROUTED
+from .stats import paired_bootstrap_ci
+
+METRICS = ("cer", "mec", "input_tokens")
 
 
-def print_summary_table(report: dict[str, Any]) -> None:
-    adapt = report.get("adaptive_budgets", {})
-    adapt_s = f"{adapt.get('easy', '-')}/{adapt.get('medium', '-')}/{adapt.get('hard', '-')}"
-    first_ov = next(iter(report.get("summaries", {}).values()), {}).get("overall", {})
-    art_rec = first_ov.get("candidate_article_recall")
-    art_rec_s = f" | E0 ArtRec={art_rec:.1%}" if isinstance(art_rec, (int, float)) else ""
+def _order_by_qid(records):
+    """Kiểm tra dữ liệu và sắp xếp theo qid trước khi ghép cặp."""
+    ids = [r["qid"] for r in records]
+    if not ids or any(not isinstance(qid, str) or not qid.strip() for qid in ids):
+        raise ValueError("Mỗi policy cần ít nhất một câu hỏi và qid hợp lệ.")
+    if len(set(ids)) != len(ids):
+        raise ValueError("Trùng qid trong cùng một policy.")
+    if any(r["mec"] not in (0, 1) for r in records):
+        raise ValueError("MEC của từng câu phải là 0 hoặc 1.")
+    return sorted(records, key=lambda r: r["qid"])
 
-    print("=" * 84)
-    print(f"E1 CONTEXT BUDGETING (N={report['n_questions']} | fixed={report['fixed_context_tokens']} | adaptive={adapt_s}{art_rec_s})")
-    print("=" * 84)
-    hdr = f"{'Policy':<7} | {'CER':>6} | {'MEC':>6} | {'ParRec':>6} | {'EOR':>6} | {'CtxTok':>7} | {'InTok':>7} | {'Save%':>6}"
-    print(hdr)
-    print("-" * len(hdr))
-    for p, summ in report["summaries"].items():
-        ov = summ["overall"]
-        cer = ov["cer"]["mean"]
-        mec = ov["mec"]["mean"]
-        par = ov.get("parent_scope_recall")
-        eor = ov.get("eor")
-        ctx_t = ov["context_tokens"]["mean"]
-        in_t = ov["input_tokens_total"]["mean"]
-        sav = ov.get("token_saving_rate")
-        par_s = f"{par:.3f}" if par is not None else "  n/a"
-        eor_s = f"{eor:.3f}" if eor is not None else "  n/a"
-        sav_s = f"{sav*100:5.1f}%" if sav is not None else "   n/a"
-        print(f"{p:<7} | {cer:6.4f} | {mec:6.4f} | {par_s:>6} | {eor_s:>6} | {ctx_t:7.1f} | {in_t:7.1f} | {sav_s:>6}")
 
-    if report.get("difficulty_estimator"):
-        for p, st in report["difficulty_estimator"].items():
-            pc = st.get("per_class", {})
-            cls_s = ", ".join(
-                f"{c}={pc[c]['tp']}/{pc[c]['support']}" for c in ("easy", "medium", "hard") if c in pc
-            )
-            print(f"\n{p} Difficulty: acc={st['runtime_difficulty_accuracy']:.1%}, macro_f1={st['macro_f1']:.3f} ({cls_s})")
+def paired_statistics(rows, n_resamples, seed=42):
+    """Tính chênh lệch trung bình và khoảng tin cậy 95% cho từng cặp policy."""
+    aligned = {p: _order_by_qid(records) for p, records in rows.items()}
+    pairs = {}
+    comparisons = [("B0", "B1")] + [(p, "B2-ViT5") for p in rows if p != "B2-ViT5"]
+    for baseline, target in comparisons:
+        a, b = aligned[baseline], aligned[target]
+        if [r["qid"] for r in a] != [r["qid"] for r in b]:
+            raise ValueError("Hai policy phải có cùng tập qid.")
+        stats = {}
+        for key in METRICS:
+            x, y = [r[key] for r in a], [r[key] for r in b]
+            delta, ci = paired_bootstrap_ci(x, y, n_resamples, seed)
+            stats[key] = dict(delta=delta, ci95=ci)
+        pairs[f"{target} minus {baseline}"] = stats
+    return pairs
 
-    label_map = {
-        "cer": "CER",
-        "mec": "MEC",
-        "input_tokens_total": "InTok",
-        "article_citation_f1": "ArtCit",
-        "granular_citation_f1": "GrnCit",
-        "ttft_ms": "TTFT",
-    }
-    print("Paired (B - A):")
-    for key, entries in report["comparisons"].items():
-        if key == "RQ3_non_inferiority":
-            status = "PASS" if entries["passed"] else "FAIL"
-            ci = entries["quality_delta_ci95"]
-            print(
-                f"  RQ3 ({entries['quality_metric'].upper()}, d={entries['delta_margin']}): {status} "
-                f"(CI=[{ci[0]:+.4f}, {ci[1]:+.4f}], dTok={entries['token_delta_mean']:+.1f})"
-            )
-            continue
-        shown = [e for e in entries if e["metric"] != "context_tokens"]
-        parts = [
-            f"{label_map.get(e['metric'], e['metric'])}={e['mean_delta']:+.4f} (p={e['p_value_holm']:.4f})"
-            if e["metric"] not in ("input_tokens_total", "ttft_ms")
-            else f"{label_map.get(e['metric'], e['metric'])}={e['mean_delta']:+.1f} (p={e['p_value_holm']:.4f})"
-            for e in shown
-        ]
-        print(f"  {key.replace('_', ' ')}: " + ", ".join(parts))
+
+def diagnostics(records: list[dict], baseline_tokens: float) -> dict:
+    """Dùng đúng mẫu số cho role chỉ xuất hiện trong một phần câu hỏi."""
+    def average(key):
+        values = [r[key] for r in records if r.get(key) is not None]
+        return round(mean(values), 5) if values else None
+
+    exc = [r["exception_omission"] for r in records if r.get("exception_omission") is not None]
+    tokens = mean(r["input_tokens"] for r in records)
+    overflow = [r["overflow_tokens"] for r in records if r.get("overflow_tokens", 0) > 0]
+    return dict(
+        context_tokens=average("context_tokens"),
+        parent_scope_recall=average("parent_scope_recall"),
+        n_parent=sum(r.get("parent_scope_recall") is not None for r in records),
+        eor=average("exception_omission"), n_exception=len(exc), n_omitted=sum(exc),
+        empty_context_rate=average("empty_context"),
+        escalation_rate=average("escalated"), insufficient_rate=average("insufficient"),
+        overflow_rate=round(len(overflow) / len(records), 5),
+        mean_overflow_tokens=round(mean(overflow), 5) if overflow else 0,
+        token_saving_rate=round(1 - tokens / baseline_tokens, 5) if baseline_tokens else None,
+    )
+
+
+def report(rows, args):
+    pairs = paired_statistics(rows, args.bootstrap)
+    out = Path(args.out) / (args.split + (f"-{args.limit}" if args.limit else ""))
+    out.mkdir(exist_ok=True, parents=True)
+    summary = []
+    baseline_tokens = mean(r["input_tokens"] for r in rows["B0"])
+    breakdown = {}
+    with (out / "per_question.jsonl").open("w", encoding="utf8") as trace:
+        for name, records in rows.items():
+            for row in records:
+                print(json.dumps(row, ensure_ascii=False), file=trace)
+            avg = {key: round(mean(r[key] for r in records), 5) for key in METRICS}
+            summary.append(dict(policy=name, n=len(records), **avg, **diagnostics(records, baseline_tokens)))
+            breakdown[name] = {}
+            for field in ("k", "annotation_status"):
+                groups = {}
+                for row in records:
+                    if row.get(field) is not None:
+                        groups.setdefault(row[field], []).append(row)
+                breakdown[name][field] = {
+                    key: dict(n=len(group), **{m: mean(r[m] for r in group) for m in METRICS})
+                    for key, group in groups.items()
+                }
+            print(f"{name:18} {avg['cer']:.4f}  {avg['mec']:.4f}  {avg['input_tokens']:.2f}")
+    with (out / "summary.csv").open("w", newline="", encoding="utf8") as f:
+        writer = csv.DictWriter(f, fieldnames=summary[0])
+        writer.writeheader()
+        writer.writerows(summary)
+    for filename, names in {
+        "E1.csv": ["B0", "B1", "B2-ViT5"],
+        "E2.csv": [*ROUTED, "B2-no-router", "B1"],
+    }.items():
+        with (out / filename).open("w", newline="", encoding="utf8") as f:
+            writer = csv.DictWriter(f, fieldnames=summary[0])
+            writer.writeheader()
+            writer.writerows(r for r in summary if r["policy"] in names)
+    config = {**vars(args), "tokenizer": Path(args.tokenizer).name if Path(args.tokenizer).exists() else args.tokenizer}
+    config["routed_budgets"] = dict(zip(LEVELS, config.pop("budgets", BUDGETS)))
+    (out / "report.json").write_text(json.dumps(dict(config=config, summary=summary,
+        paired=pairs, breakdown=breakdown, seed=42, aliases={"B2-no-k-no-router": "B1"}), indent=2), encoding="utf8")

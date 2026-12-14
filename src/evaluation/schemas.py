@@ -1,20 +1,28 @@
-"""Golden QA and evaluation result models."""
+"""Golden QA and evaluation result models.
+
+Các model dữ liệu cho Golden QA và kết quả đánh giá (evaluation).
+"""
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
 from src.legal_common import normalize_article_key
 
 
 DifficultyLevel = Literal["easy", "medium", "hard"]
-DatasetSplit = Literal["dev", "test", "unassigned"]
+DatasetSplit = Literal["train", "validation", "dev", "test", "unassigned"]
 AnnotationStatus = Literal["auto_draft", "human_verified"]
 CitationLevel = Literal["article", "clause", "point"]
 
 
 class RelevantArticleRef(BaseModel):
-    """Reference to a ground-truth legal article (compatible with golden_qa_benchmark_500.json)."""
+    """Tham chiếu đến một Điều luật chuẩn (ground-truth), tương thích với `golden_qa_benchmark_500.json`."""
+
+    """Reference to a ground-truth legal article (compatible with golden_qa_benchmark_500.json).
+
+    Tham chiếu đến một Điều luật chuẩn (ground-truth), tương thích với `golden_qa_benchmark_500.json`.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -23,7 +31,12 @@ class RelevantArticleRef(BaseModel):
 
 
 class LegalCitationRef(BaseModel):
-    """Structured legal citation at article, clause, or point granularity."""
+    """Trích dẫn pháp lý có cấu trúc ở mức Điều, Khoản hoặc Điểm."""
+
+    """Structured legal citation at article, clause, or point granularity.
+
+    Trích dẫn pháp lý có cấu trúc ở mức Điều, Khoản hoặc Điểm.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -42,17 +55,30 @@ class LegalCitationRef(BaseModel):
         return self
 
     def article_key(self) -> tuple[str, str]:
-        """Normalized (law_id, article_id) tuple for article-level matching."""
+        """Bộ `(law_id, article_id)` đã chuẩn hóa để đối chiếu ở mức Điều."""
+        """Normalized (law_id, article_id) tuple for article-level matching.
+
+        Bộ `(law_id, article_id)` đã chuẩn hóa để đối chiếu ở mức Điều.
+        """
         return normalize_article_key(self.law_id, self.article_id)
 
     def granular_key(self) -> tuple[str, str, int | None, str | None]:
-        """Normalized (law_id, article_id, clause_no, point_label) tuple."""
+        """Bộ `(law_id, article_id, clause_no, point_label)` đã chuẩn hóa."""
+        """Normalized (law_id, article_id, clause_no, point_label) tuple.
+
+        Bộ `(law_id, article_id, clause_no, point_label)` đã chuẩn hóa.
+        """
         pt = self.point_label.strip().lower() if self.point_label is not None else None
         return (*self.article_key(), self.clause_no, pt)
 
 
 class QATags(BaseModel):
-    """Structural stratification tags used for E1/E2 error analysis and sampling."""
+    """Các nhãn phân tầng cấu trúc dùng cho lấy mẫu và phân tích lỗi E1/E2."""
+
+    """Structural stratification tags used for E1/E2 error analysis and sampling.
+
+    Các nhãn phân tầng cấu trúc dùng cho lấy mẫu và phân tích lỗi E1/E2.
+    """
 
     has_exception: bool = False
     exception_in_context: bool = False
@@ -67,7 +93,12 @@ class QATags(BaseModel):
 
 
 class EvidenceSpec(BaseModel):
-    """Required evidence chunks aligned with kb_v3 chunk_ids for CER, MEC, and EOR."""
+    """Đặc tả các chunk bằng chứng bắt buộc khớp với `chunk_ids` của `kb_v3` cho CER, MEC và EOR."""
+
+    """Required evidence chunks aligned with kb_v3 chunk_ids for CER, MEC, and EOR.
+
+    Đặc tả các chunk bằng chứng bắt buộc khớp với `chunk_ids` của `kb_v3` cho CER, MEC và EOR.
+    """
 
     core_chunk_ids: list[str] = Field(default_factory=list)
     parent_scope_chunk_ids: list[str] = Field(default_factory=list)
@@ -79,7 +110,11 @@ class EvidenceSpec(BaseModel):
 
     @property
     def required_chunk_ids(self) -> list[str]:
-        """Deduplicated union of core, parent scope, and exception chunk_ids preserving order."""
+        """Hợp nhất không trùng lặp các `chunk_id` cốt lõi (core), phạm vi cha (parent scope) và ngoại lệ (exception), giữ nguyên thứ tự."""
+        """Deduplicated union of core, parent scope, and exception chunk_ids preserving order.
+
+        Hợp nhất không trùng lặp các `chunk_id` cốt lõi (core), phạm vi cha (parent scope) và ngoại lệ (exception), giữ nguyên thứ tự.
+        """
         return list(dict.fromkeys([
             *self.core_chunk_ids,
             *self.parent_scope_chunk_ids,
@@ -88,7 +123,12 @@ class EvidenceSpec(BaseModel):
 
 
 class ExpectedClaim(BaseModel):
-    """Atomic legal proposition extracted from golden_answer for Coverage & Groundedness judging."""
+    """Mệnh đề pháp lý nguyên tử trích từ `golden_answer` để chấm Coverage & Groundedness."""
+
+    """Atomic legal proposition extracted from golden_answer for Coverage & Groundedness judging.
+
+    Mệnh đề pháp lý nguyên tử trích từ `golden_answer` để chấm Coverage & Groundedness.
+    """
 
     claim_id: str
     text: str
@@ -110,7 +150,11 @@ class ExpectedClaim(BaseModel):
         "optional_ungrounded",
         "missing_evidence",
     ]:
-        """Distinguish valid required abstentions and optional notes from true missing evidence."""
+        """Phân biệt các trường hợp từ chối trả lời hợp lệ (abstention) và ghi chú tùy chọn với trường hợp thực sự thiếu bằng chứng."""
+        """Distinguish valid required abstentions and optional notes from true missing evidence.
+
+        Phân biệt các trường hợp từ chối trả lời hợp lệ (abstention) và ghi chú tùy chọn với trường hợp thực sự thiếu bằng chứng.
+        """
         if self.is_required:
             if self.is_abstention:
                 return "required_abstention"
@@ -123,7 +167,12 @@ class ExpectedClaim(BaseModel):
 
 
 class AnnotatedGoldenQAItem(BaseModel):
-    """Extended Golden QA item compatible with golden_qa_benchmark_500.json and E1/E2 metrics."""
+    """Mục Golden QA mở rộng tương thích với `golden_qa_benchmark_500.json` và các độ đo E1/E2."""
+
+    """Extended Golden QA item compatible with golden_qa_benchmark_500.json and E1/E2 metrics.
+
+    Mục Golden QA mở rộng tương thích với `golden_qa_benchmark_500.json` và các độ đo E1/E2.
+    """
 
     id: str
     question_id: str = ""
@@ -137,6 +186,7 @@ class AnnotatedGoldenQAItem(BaseModel):
     golden_answer: str = ""
 
     # Improvement 2 extensions
+    # Các trường mở rộng cho Improvement 2
     split: DatasetSplit = "unassigned"
     difficulty: DifficultyLevel = "medium"
     tags: QATags = Field(default_factory=QATags)
@@ -146,7 +196,12 @@ class AnnotatedGoldenQAItem(BaseModel):
 
 
 class ChunkMatchDetail(BaseModel):
-    """Diagnostic match outcome for a single required kb_v3 chunk inside the final prompt."""
+    """Kết quả đối chiếu chi tiết cho một chunk `kb_v3` bắt buộc bên trong prompt cuối cùng."""
+
+    """Diagnostic match outcome for a single required kb_v3 chunk inside the final prompt.
+
+    Kết quả đối chiếu chi tiết cho một chunk `kb_v3` bắt buộc bên trong prompt cuối cùng.
+    """
 
     chunk_id: str
     role: Literal["core", "parent_scope", "exception"]
@@ -156,7 +211,12 @@ class ChunkMatchDetail(BaseModel):
 
 
 class PromptPreservationResult(BaseModel):
-    """Output of probing the final prompt delivered to the generator."""
+    """Kết quả kiểm tra (probe) prompt cuối cùng được truyền cho bộ sinh (generator)."""
+
+    """Output of probing the final prompt delivered to the generator.
+
+    Kết quả kiểm tra (probe) prompt cuối cùng được truyền cho bộ sinh (generator).
+    """
 
     qid: str
     policy_name: str
@@ -175,13 +235,20 @@ class PromptPreservationResult(BaseModel):
 
 
 class EvalRequestInput(BaseModel):
-    """Complete per-request observation required to score all Improvement 2 metrics."""
+    """Quan sát đầy đủ theo từng request để chấm toàn bộ các độ đo Improvement 2."""
+
+    """Complete per-request observation required to score all Improvement 2 metrics.
+
+    Quan sát đầy đủ theo từng request để chấm toàn bộ các độ đo Improvement 2.
+    """
 
     qid: str
     policy_name: str
     prompt_text: str
     effective_prompt_text: str | None = None
     model_answer: str
+    # Kết quả chấm câu trả lời có căn cứ, để trống khi chưa chấm.
+    strict_correctness: bool | None = None
     input_tokens_total: int
     input_tokens_pre_truncation: int | None = None
     context_tokens: int | None = None
@@ -194,7 +261,7 @@ class EvalRequestInput(BaseModel):
 
 
 class EvalRequestMetrics(BaseModel):
-    """Per-question metrics across control, context preservation, efficiency, citation, and answer quality."""
+    """Kết quả đánh giá một câu hỏi theo một policy."""
 
     qid: str
     policy_name: str
@@ -203,63 +270,30 @@ class EvalRequestMetrics(BaseModel):
     is_multi_article: bool
     depends_on_parent: bool = False
 
-    # Control (Retrieval)
-    pool_chunk_recall: float | None = None
-    candidate_article_recall: float | None = None
+    # Kiểm soát truy xuất
+    pool_article_recall: float | None = None
 
-    # Context Preservation (RQ1)
+    # Bảo toàn ngữ cảnh (RQ1)
     cer: float
     mec: bool
     parent_scope_recall: float | None = None
     exception_omission: bool | None = None
 
-    # Efficiency & Sanity Gates (RQ3)
+    # Số token đầu vào và trạng thái thực thi
     input_tokens_total: int
     context_tokens: int
     was_truncated: bool
     finish_reason: str
-    prompt_build_ms: float
-    ttft_ms: float | None = None
 
-    # Citation Quality (RQ2)
-    article_citation_precision: float
-    article_citation_recall: float
+    # Chất lượng trích dẫn (RQ2)
     article_citation_f1: float
-    granular_citation_precision: float
-    granular_citation_recall: float
     granular_citation_f1: float
+    strict_correctness: bool | None = None
+
 
 class MetricCI(BaseModel):
-    """Mean and 95% bootstrap confidence interval."""
+    """Giá trị trung bình, khoảng tin cậy bootstrap 95% và cỡ mẫu."""
 
     mean: float
     ci95: tuple[float, float]
     n: int
-
-
-class PairedDeltaResult(BaseModel):
-    """Paired statistical comparison (policy B minus policy A) over matched qids."""
-
-    metric: str
-    n_paired: int
-    mean_a: float
-    mean_b: float
-    mean_delta: float
-    ci95_delta: tuple[float, float]
-    p_value_raw: float
-    p_value_holm: float | None = None
-    test_name: str
-    metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class RQ3NonInferiorityResult(BaseModel):
-    """Combined quality non-inferiority + token reduction check for RQ3."""
-
-    quality_metric: str
-    delta_margin: float
-    quality_delta_ci95: tuple[float, float]
-    non_inferior: bool
-    token_delta_mean: float
-    token_delta_ci95: tuple[float, float]
-    tokens_reduced: bool
-    passed: bool
