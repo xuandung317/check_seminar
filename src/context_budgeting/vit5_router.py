@@ -5,13 +5,27 @@ from pathlib import Path
 import warnings
 
 import torch
-from transformers import AutoTokenizer, T5ForConditionalGeneration
+from huggingface_hub import hf_hub_download
+from tokenizers import Tokenizer
+from transformers import PreTrainedTokenizerFast, T5ForConditionalGeneration
 from safetensors.torch import load_file
 from .config import LEVELS, BUDGETS
 
 BASE = 'VietAI/vit5-base'
 REV = '2209a38d735ede63e88f5aa52bcdc11a05a37b85'
 LABELS = ('dễ','vừa','khó')
+
+
+def load_vit5_tokenizer(base, **options):
+    # ViT5 dùng BPE. Đọc trực tiếp tokenizer.json để giữ đúng cách tách từ của model.
+    if Path(base).is_dir():
+        path = Path(base) / "tokenizer.json"
+    else:
+        path = hf_hub_download(repo_id=base, filename="tokenizer.json", **options)
+    return PreTrainedTokenizerFast(
+        tokenizer_object=Tokenizer.from_file(str(path)),
+        pad_token="<pad>", eos_token="</s>", unk_token="<unk>",
+    )
 
 
 def file_hash(path: Path) -> str:
@@ -59,12 +73,14 @@ class ViT5Router:
     def __init__(self, base=BASE, checkpoint=None):
         self.device = 'cuda' if torch.cuda.is_available() else 'cpu'
         options = dict(revision=REV) if base == BASE else {}
-        self.tok = AutoTokenizer.from_pretrained(base,**options)
+        self.tok = load_vit5_tokenizer(base, **options)
         ids = self.tok(list(LABELS),add_special_tokens=False).input_ids
         if ids != [[1893],[901],[1016]]:
             raise ValueError('Expected the original VietAI/vit5-base tokenizer')
         self.ids = torch.tensor(ids,device=self.device).flatten()
-        self.net = T5ForConditionalGeneration.from_pretrained(base,**options)
+        if hasattr(T5ForConditionalGeneration, "set_use_kernels"):
+            options["use_kernels"] = False
+        self.net = T5ForConditionalGeneration.from_pretrained(base, **options)
         self.revision = options.get('revision') or getattr(self.net.config, '_commit_hash', None)
         self.base_sha256 = base_hash(self.net)
         self.net.requires_grad_(False).eval()

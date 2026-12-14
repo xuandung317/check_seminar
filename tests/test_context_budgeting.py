@@ -7,13 +7,14 @@ from unittest.mock import Mock
 import pydantic
 import pytest
 import torch
+from tokenizers import Tokenizer, models, processors
 
 from script.calibrate_context_budgets import BUDGET_GRID, FIXED_POLICIES, calibration_report, choose_budget
 from src.context_budgeting.article_lookup import ArticleChunkLookup, ArticleLookupError
 from src.context_budgeting.context_selector import ContextSelector, adaptive_k
 from src.context_budgeting.baseline import fixed_top_k
 from src.context_budgeting.config import BUDGETS, FULL, POLICIES, ROUTED
-from src.context_budgeting.vit5_router import LABELS, ViT5Router, file_hash, metrics, verify_checkpoint
+from src.context_budgeting.vit5_router import LABELS, ViT5Router, file_hash, load_vit5_tokenizer, metrics, verify_checkpoint
 from tests.test_improvement2_common import article, clause, make_chunk
 
 
@@ -144,6 +145,20 @@ def test_whole_clause_reference_is_atomic_but_point_reference_is_specific():
     kb["s"] = seed.model_copy(update={"text": "Trừ điểm a khoản 4 Điều này."})
     selector = ContextSelector("?", [article(kb["s"])], kb, None)
     assert selector.select(FULL)[1] == ["a", "h", "s"]
+
+
+def test_vit5_loads_bpe_with_original_eos_and_padding(tmp_path):
+    vocab = {"<pad>": 0, "</s>": 1, "<unk>": 2, "d": 3, "ễ": 4, "dễ": 5}
+    backend = Tokenizer(models.BPE(vocab, [("d", "ễ")], unk_token="<unk>"))
+    backend.post_processor = processors.TemplateProcessing(single="$A </s>", special_tokens=[("</s>", 1)])
+    backend.save(str(tmp_path / "tokenizer.json"))
+    (tmp_path / "tokenizer_config.json").write_text('{"tokenizer_class":"T5Tokenizer"}')
+
+    tok = load_vit5_tokenizer(tmp_path)
+    assert tok("dễ", add_special_tokens=False).input_ids == [5]
+    batch = tok(["dễ", "dễdễ"], padding=True)
+    assert batch.input_ids == [[5, 1, 0], [5, 5, 1]]
+    assert batch.attention_mask == [[1, 1, 0], [1, 1, 1]]
 
 
 def test_label_budgets_and_scores():
