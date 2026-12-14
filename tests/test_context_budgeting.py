@@ -7,9 +7,11 @@ from unittest.mock import Mock
 import pydantic
 import pytest
 import torch
+from safetensors.torch import load_file
 from tokenizers import Tokenizer, models, processors
 
 from script.calibrate_context_budgets import BUDGET_GRID, FIXED_POLICIES, calibration_report, choose_budget
+from script.train_vit5 import save_block
 from src.context_budgeting.article_lookup import ArticleChunkLookup, ArticleLookupError
 from src.context_budgeting.context_selector import ContextSelector, adaptive_k
 from src.context_budgeting.baseline import fixed_top_k
@@ -190,6 +192,20 @@ def test_ablation_policies():
     assert ROUTED["B2-ViT5"] == POLICIES["B2-no-router"] == FULL
     assert ROUTED["B2-no-role-priority"] == replace(FULL, legal=False)
     assert ROUTED["B2-no-k"] == POLICIES["B1"] == replace(FULL, adaptive_k=False)
+
+
+def test_vit5_saves_noncontiguous_weights_without_changing_block(tmp_path):
+    block = torch.nn.Linear(3, 4)
+    block.weight = torch.nn.Parameter(torch.arange(12.0).reshape(3, 4).t())
+    assert not block.weight.is_contiguous()
+    checkpoint = tmp_path / "vit5.safetensors"
+
+    save_block(block, checkpoint)
+
+    restored = torch.nn.Linear(3, 4)
+    restored.load_state_dict(load_file(str(checkpoint)))
+    assert not block.weight.is_contiguous()
+    torch.testing.assert_close(restored.state_dict(), block.state_dict(), rtol=0, atol=0)
 
 
 def test_checkpoint_verification(tmp_path):

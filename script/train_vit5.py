@@ -8,6 +8,12 @@ from src.context_budgeting.vit5_router import BASE, LABELS, LEVELS, ViT5Router, 
 from script.split_vit5 import DATA, article
 
 
+def save_block(block: torch.nn.Module, path: Path) -> None:
+    """Đóng gói trọng số liền mạch trên CPU theo yêu cầu của safetensors."""
+    state = {name: tensor.cpu().contiguous() for name, tensor in block.state_dict().items()}
+    save_file(state, str(path))
+
+
 def train(base,out,epochs):
     torch.manual_seed(42)
     router = ViT5Router(base)
@@ -49,7 +55,7 @@ def train(base,out,epochs):
         if score['macro_f1'] > best:
             best = score['macro_f1']
             chosen = epoch
-            save_file(router.block.state_dict(),str(out/'vit5.safetensors'))
+            save_block(router.block, out / 'vit5.safetensors')
 
     # Lưu epoch được chọn và điểm validation của từng epoch.
     meta = dict(
